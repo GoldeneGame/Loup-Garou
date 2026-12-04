@@ -1,7 +1,7 @@
 'use strict';
-/* La scène : Cendreval, un village en feu, la nuit. Tout est animé en continu :
+/* La scène : Winton, un village en feu, la nuit. Tout est animé en continu :
    flammes, fumée, braises, étoiles, brume, lucioles, yeux des loups dans la forêt,
-   et les joueurs assis autour du grand feu de camp. */
+   et les joueurs réunis sur la place pavée, autour du puits. */
 
 const Village = (() => {
   let cv, ctx, W = 0, H = 0, S = 1, DPR = 1;
@@ -15,16 +15,20 @@ const Village = (() => {
   const deathAnim = new Map(); // id -> début
   const prevAlive = new Map();
   let targetable = new Set(), selected = new Set(), voteLines = [], votesCount = new Map();
-  let hover = null, onPick = null, meId = null;
-  // conseil autour du feu : rondins, déplacements libres pendant le débat
+  let hover = null, onPick = null, meId = null, panneau = null;
+  const maisonJ = new Map(); // id du joueur -> maison où il dort
+  const NUIT_PHASES = new Set(['voleur', 'cupidon', 'amoureux', 'enfant_sauvage', 'voyante', 'garde', 'loups', 'loup_noir', 'loup_blanc', 'sorciere', 'joueur_flute']);
+  // conseil autour du puits : rondins, déplacements libres pendant le débat
   let geo = null, slots = [], phaseCour = 'lobby', movable = false, onMove = null, marque = null;
   const cur = new Map();
   let flashCol = null, flashT = 0;
-  let houses = [], trees = [], stars = [], hills = [], hills2 = [], eyes = [], flies = [], clouds = [];
+  let touffes = [];
+let houses = [], trees = [], stars = [], hills = [], hills2 = [], eyes = [], flies = [], clouds = [];
   const parts = [];
   let sprites = {};
   let lightCv, lctx, burning = 0;
-  // Vue plongeante : l'horizon est haut, le feu au milieu de la place.
+let pave = null, paveCle = '', braseros = [], etals = [];
+  // Vue plongeante : l'horizon est haut, le puits au milieu de la place.
   const HOR = 0.30, FEU = 0.62;
 
   // ---------------------------------------------------------------- préparation
@@ -56,6 +60,7 @@ const Village = (() => {
 
     buildHouses();
     eyes = Array.from({ length: 7 }, () => ({ x: Math.random(), y: rand(-6, 14), open: 0, next: rand(2, 12), dur: rand(2, 5), size: rand(0.8, 1.3) }));
+    touffes = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: rand(horizon + 4, H), r: rand(6, 18) * S }));
     flies = Array.from({ length: 26 }, () => ({ x: Math.random() * W, y: rand(horizon, H), vx: rand(-10, 10), vy: rand(-6, 6), ph: Math.random() * 7 }));
   }
 
@@ -66,6 +71,9 @@ const Village = (() => {
     const ryJ = Math.max(Math.min(span * 0.42 * 0.55, H * 0.21), 150 * S);
     const rx = Math.max(span * 0.42, ryJ * 1.3) + 40 * S, ry = ryJ + 30 * S;
     houses = [];
+    maisonJ.clear();
+    // le panneau à l'entrée du village, côté gauche de la place
+    panneau = { x: L + span * 0.07 + 50 * S, y: H * (HOR + 0.2), sc: S * 0.95 };
     const rangees = [[HOR + 0.03, 0.42], [HOR + 0.075, 0.6], [HOR + 0.135, 0.8]];
     let k = 0;
     for (const [fy, sc] of rangees) {
@@ -78,6 +86,7 @@ const Village = (() => {
         // pas de maison sur la place (là où se tiennent les joueurs)
         const dy = (y - cy) / ry;
         if (Math.abs(dy) < 1 && Math.abs(x - cx) < rx * Math.sqrt(1 - dy * dy) + w * 0.6) continue;
+        if (Math.abs(x - panneau.x) < 110 * S && Math.abs(y - panneau.y) < 70 * S) continue;
         if (Math.random() < 0.25) continue;
         houses.push({
           x, y, w, h: w * rand(0.55, 0.7), roof: w * rand(0.45, 0.6), sc,
@@ -137,10 +146,13 @@ const Village = (() => {
   function updateParticles(dt) {
     const fc = fireCenter();
     const vent = Math.sin(T * 0.3) * 12 * S + 8 * S;
-    // grand feu de camp
-    for (let i = 0; i < 4; i++) emit('flame', fc.x + rand(-26, 26) * S, fc.y - rand(0, 10) * S, { vy: rand(-110, -60) * S, size: rand(16, 30) * S, max: rand(0.45, 0.9) });
-    if (Math.random() < 0.5) emit('ember', fc.x + rand(-20, 20) * S, fc.y - 20 * S, { vy: rand(-140, -60) * S, vx: rand(-30, 30) * S, size: rand(1.2, 2.6) * S, max: rand(1.5, 3.5) });
-    if (Math.random() < 0.25) emit('smoke', fc.x + rand(-10, 10) * S, fc.y - 70 * S, { vy: rand(-40, -25) * S, size: rand(20, 30) * S, max: rand(3, 5) });
+    // braseros de la place
+    for (const b of braseros) {
+      const z = b.sc, by = b.y - 44 * z;
+      emit('flame', b.x + rand(-8, 8) * z, by - rand(0, 4) * z, { vy: rand(-70, -40) * z, size: rand(7, 13) * z, max: rand(0.35, 0.7) });
+      if (Math.random() < 0.15) emit('ember', b.x + rand(-6, 6) * z, by - 8 * z, { vy: rand(-100, -50) * z, vx: rand(-20, 20) * z, size: rand(1, 2) * z, max: rand(1, 2.5) });
+      if (Math.random() < 0.05) emit('smoke', b.x, by - 30 * z, { vy: rand(-30, -20) * z, size: rand(10, 16) * z, max: rand(2, 4) });
+    }
     // maisons en feu
     for (const h of houses) {
       if (!h.fire) continue;
@@ -275,18 +287,91 @@ const Village = (() => {
         }
       }
     }
-    // sol
+    // sol : terre battue des ruelles
     const g = ctx.createLinearGradient(0, H * HOR, 0, H);
-    g.addColorStop(0, rgb(mix([86, 110, 60], [20, 22, 24], n)));
-    g.addColorStop(1, rgb(mix([110, 90, 55], [28, 20, 16], n)));
+    g.addColorStop(0, rgb(mix([118, 104, 78], [24, 22, 24], n)));
+    g.addColorStop(1, rgb(mix([128, 104, 72], [30, 22, 18], n)));
     ctx.fillStyle = g; ctx.fillRect(0, H * HOR, W, H * (1 - HOR));
-    // place de terre battue autour du feu
-    const fc = fireCenter();
-    const pl = ctx.createRadialGradient(fc.x, fc.y, 0, fc.x, fc.y, Math.max(260 * S, (focusR - focusL) * 0.45));
-    pl.addColorStop(0, rgb(mix([150, 120, 80], [70, 45, 30], n), 0.9)); pl.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.save(); ctx.translate(fc.x, fc.y); ctx.scale(1, 0.55); ctx.translate(-fc.x, -fc.y);
-    ctx.fillStyle = pl; ctx.beginPath(); ctx.arc(fc.x, fc.y, Math.max(260 * S, (focusR - focusL) * 0.45), 0, 7); ctx.fill();
-    ctx.restore();
+    // touffes d'herbe rase le long des murs
+    ctx.fillStyle = rgb(mix([96, 112, 62], [20, 24, 22], n), 0.55);
+    for (const t of touffes) { ctx.beginPath(); ctx.ellipse(t.x, t.y, t.r, t.r * 0.35, 0, 0, 7); ctx.fill(); }
+    // la place pavée
+    const pv = placePavee();
+    if (pv) {
+      ctx.drawImage(pv.cv, pv.x, pv.y, pv.w, pv.h);
+      if (n > 0.01) {
+        ctx.save(); ctx.translate(pv.cx, pv.cy); ctx.scale(1, pv.ry / pv.rx);
+        ctx.fillStyle = `rgba(10,8,22,${0.62 * n})`; ctx.beginPath(); ctx.arc(0, 0, pv.rx + 2, 0, 7); ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  /** Les pavés de la place, dessinés une fois (en perspective) puis réutilisés à chaque image. */
+  function placePavee() {
+    if (!geo) return null;
+    const fc = geo.fc;
+    const rx = Math.max(geo.rx * 1.32, 240 * S), ry = Math.max(geo.ry * 1.38, 150 * S);
+    const cle = [W, H, fc.x | 0, fc.y | 0, rx | 0, ry | 0, slots.length].join(',');
+    if (cle !== paveCle) {
+      paveCle = cle;
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(rx * 2 + 4); c.height = Math.ceil(ry * 2 + 4);
+      const g = c.getContext('2d'), ox = rx + 2, oy = ry + 2;
+      // bordure de terre usée
+      const bord = g.createRadialGradient(ox, oy, 0, ox, oy, rx);
+      g.save(); g.translate(ox, oy); g.scale(1, ry / rx);
+      bord.addColorStop(0.88, 'rgba(96,84,70,1)'); bord.addColorStop(1, 'rgba(96,84,70,0)');
+      g.fillStyle = '#5e564c'; g.beginPath(); g.arc(0, 0, rx * 0.97, 0, 7); g.fill();
+      g.clip();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      // rangées de pavés : plus petits vers le fond
+      let y = 0, row = 0;
+      while (y < c.height) {
+        const prof = y / c.height;
+        const ph = (7 + prof * 7) * S, pw = ph * 1.7;
+        let x = (row % 2 ? -pw / 2 : 0) - Math.random() * pw * 0.3;
+        while (x < c.width) {
+          const w = pw * (0.75 + Math.random() * 0.45);
+          const v = 110 + Math.random() * 40 | 0, t = Math.random() * 14 - 7;
+          g.fillStyle = `rgb(${v + t},${v + t * 0.6 - 4},${v - 10})`;
+          g.beginPath(); g.roundRect(x + 1, y + 1, w - 2.2, ph - 2.2, Math.min(4, ph * 0.35)); g.fill();
+          g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(x + 2, y + 1.5, w - 5, Math.max(1, ph * 0.18));
+          if (Math.random() < 0.05) { g.fillStyle = 'rgba(70,90,50,0.55)'; g.fillRect(x + w - 2, y + 1, 2, ph - 2); }
+          x += w;
+        }
+        y += ph; row++;
+      }
+      // anneau de pavés plus sombres autour du puits
+      g.strokeStyle = 'rgba(40,34,30,0.35)'; g.lineWidth = 7 * S;
+      g.beginPath(); g.ellipse(ox, oy, 70 * S, 38 * S, 0, 0, 7); g.stroke();
+      // fondu du bord
+      g.globalCompositeOperation = 'destination-in';
+      g.translate(ox, oy); g.scale(1, ry / rx);
+      const fade = g.createRadialGradient(0, 0, rx * 0.8, 0, 0, rx);
+      fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = fade; g.fillRect(-rx - 4, -rx - 4, rx * 2 + 8, rx * 2 + 8);
+      g.restore();
+      pave = { cv: c, cx: fc.x, cy: fc.y, rx, ry, x: fc.x - ox, y: fc.y - oy, w: c.width, h: c.height };
+      // braseros et étals autour de la place
+      // braseros entre deux joueurs, près des diagonales ; étals aux coins arrière de la place
+      const nS = Math.max(1, slots.length), a0 = slots.length ? slots[0].a : Math.PI / 2;
+      braseros = [0.25, 0.75, 1.25, 1.75].map((k) => {
+        let a = Math.PI * k;
+        if (slots.length > 1) {
+          const pas = (Math.PI * 2) / nS;
+          const i = Math.round((a - a0 - pas / 2) / pas);
+          a = a0 + pas / 2 + i * pas;
+        }
+        const x = fc.x + Math.cos(a) * geo.rx * 1.12, y2 = fc.y + Math.sin(a) * geo.ry * 1.12;
+        return { x, y: y2, sc: echelle(y2) };
+      });
+      etals = [-1, 1].map((cote) => {
+        const x = fc.x + cote * rx * 0.74, y2 = fc.y - ry * 0.74;
+        return { x, y: y2, sc: echelle(y2) * 0.9, cote, toile: cote < 0 ? '#9c2a24' : '#2a5a8c' };
+      });
+    }
+    return pave;
   }
 
   function drawHouse(h) {
@@ -308,7 +393,7 @@ const Village = (() => {
     const fl = 0.75 + Math.sin(T * 9 + h.seed) * 0.12 + Math.sin(T * 23 + h.seed) * 0.08;
     for (const sx of [-0.3, 0.3]) {
       const wx = x + sx * w - w * 0.08, wy = y - hh * 0.62, ww = w * 0.16, wh = hh * 0.24;
-      if (h.win || h.fire) {
+      if (h.win || h.fire || players.some((p) => p.dedans && p.maison === h)) {
         const col = h.fire ? `rgba(255,${120 + fl * 60 | 0},40,${0.95})` : `rgba(255,${190 + fl * 30 | 0},100,${0.35 + n * 0.6 * fl})`;
         ctx.fillStyle = col; ctx.fillRect(wx, wy, ww, wh);
         if (n > 0.3) { ctx.globalAlpha = n * 0.5 * fl; ctx.drawImage(sprites.glowO, wx - ww, wy - wh, ww * 3, wh * 3); ctx.globalAlpha = 1; }
@@ -335,29 +420,79 @@ const Village = (() => {
     }
   }
 
-  function drawBonfire() {
-    const fc = fireCenter();
-    // pierres
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const x = fc.x + Math.cos(a) * 42 * S, y = fc.y + Math.sin(a) * 22 * S;
-      ctx.fillStyle = shade('#6a6670', -0.2 - nightT * 0.3 + (Math.sin(a) > 0 ? 0.1 : -0.2));
-      ctx.beginPath(); ctx.ellipse(x, y, 10 * S, 6.5 * S, 0, 0, 7); ctx.fill();
+  /** Le puits au milieu de la place. */
+  function drawPuits() {
+    const fc = fireCenter(), n = nightT;
+    const c = (hex, f = 0) => shade(hex, f - n * 0.45);
+    ctx.save(); ctx.translate(fc.x, fc.y); ctx.scale(S, S);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(4, 4, 48, 15, 0, 0, 7); ctx.fill();
+    // margelle : cylindre de pierres
+    ctx.fillStyle = c('#77716a'); ctx.beginPath(); ctx.ellipse(0, 0, 40, 14, 0, 0, Math.PI); ctx.lineTo(-40, -28); ctx.ellipse(0, -28, 40, 14, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill();
+    for (let r = 0; r < 3; r++) {
+      for (let i = 0; i < 7; i++) {
+        const a0 = Math.PI * ((i + (r % 2) * 0.5) / 7), a1 = a0 + Math.PI / 7 - 0.05;
+        if (a1 > Math.PI) continue;
+        const y0 = -28 + r * 9.5;
+        ctx.fillStyle = c(['#8a847b', '#7d776f', '#948d82'][(i + r) % 3]);
+        ctx.beginPath(); ctx.ellipse(0, y0 + 1, 40, 14, 0, a0, a1); ctx.ellipse(0, y0 + 9, 40, 14, 0, a1, a0, true); ctx.fill();
+      }
     }
-    // bûches
-    ctx.fillStyle = '#3a2414';
-    for (const r of [-0.5, 0.45, 0.05]) {
-      ctx.save(); ctx.translate(fc.x, fc.y - 4 * S); ctx.rotate(r);
-      ctx.beginPath(); ctx.roundRect(-34 * S, -5 * S, 68 * S, 10 * S, 5 * S); ctx.fill();
-      ctx.fillStyle = '#ff7b2a'; ctx.globalAlpha = 0.5 + Math.sin(T * 6 + r * 9) * 0.3; ctx.fillRect(-20 * S, -2 * S, 40 * S, 3 * S); ctx.globalAlpha = 1;
-      ctx.fillStyle = '#3a2414';
-      ctx.restore();
+    // rebord et eau sombre
+    ctx.fillStyle = c('#a39b8e'); ctx.beginPath(); ctx.ellipse(0, -28, 41, 14.5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0f1a22'; ctx.beginPath(); ctx.ellipse(0, -28, 32, 10, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgba(160,190,220,${0.15 + Math.sin(T * 1.5) * 0.05})`; ctx.beginPath(); ctx.ellipse(-6 + Math.sin(T) * 3, -27, 12, 3, 0, 0, 7); ctx.fill();
+    // montants, toit et treuil
+    ctx.fillStyle = c('#5a3a1f');
+    ctx.fillRect(-36, -92, 6, 66); ctx.fillRect(30, -92, 6, 66);
+    ctx.fillStyle = c('#6e4a2a'); ctx.fillRect(-36, -70, 72, 4);
+    ctx.fillStyle = c('#3a2a1c'); ctx.beginPath(); ctx.arc(0, -68, 4, 0, 7); ctx.fill();
+    ctx.strokeStyle = c('#c8b48a'); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(0, -66); ctx.lineTo(0, -48); ctx.stroke();
+    // seau
+    ctx.fillStyle = c('#6b4a2b'); ctx.beginPath(); ctx.moveTo(-7, -48); ctx.lineTo(7, -48); ctx.lineTo(5.5, -36); ctx.lineTo(-5.5, -36); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c('#3d3d42'); ctx.fillRect(-7, -46, 14, 1.6); ctx.fillRect(-6, -39, 12, 1.6);
+    // toit de tuiles
+    ctx.fillStyle = c('#7a3a26');
+    ctx.beginPath(); ctx.moveTo(-50, -86); ctx.lineTo(0, -116); ctx.lineTo(50, -86); ctx.lineTo(44, -82); ctx.lineTo(0, -108); ctx.lineTo(-44, -82); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c('#8e4a30'); ctx.beginPath(); ctx.moveTo(-44, -88); ctx.lineTo(0, -114); ctx.lineTo(44, -88); ctx.lineTo(0, -104); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = c('#5a2618'); ctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) { const k = i / 4; ctx.beginPath(); ctx.moveTo(-44 * (1 - k), -88 - 26 * k); ctx.lineTo(44 * (1 - k), -88 - 26 * k); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  function drawBrasero(b) {
+    const z = b.sc, n = nightT;
+    ctx.save(); ctx.translate(b.x, b.y); ctx.scale(z, z);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, 2, 16, 5, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = shade('#2e2a28', -n * 0.2); ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-11, 2); ctx.lineTo(-3, -36); ctx.moveTo(11, 2); ctx.lineTo(3, -36); ctx.moveTo(0, 3); ctx.lineTo(0, -36); ctx.stroke();
+    ctx.fillStyle = '#3a3532'; ctx.beginPath(); ctx.moveTo(-15, -44); ctx.lineTo(15, -44); ctx.lineTo(9, -34); ctx.lineTo(-9, -34); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = `rgba(255,${120 + Math.sin(T * 9 + b.x) * 40 | 0},30,0.95)`; ctx.beginPath(); ctx.ellipse(0, -44, 13, 3, 0, 0, 7); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + n * 0.35;
+    ctx.drawImage(sprites.glowO, -60, -100, 120, 110);
+    ctx.restore();
+  }
+
+  /** Étal de marché, toile rayée, tonneaux et caisses. */
+  function drawEtal(e) {
+    const z = e.sc, n = nightT;
+    const c = (hex) => shade(hex, -n * 0.5);
+    ctx.save(); ctx.translate(e.x, e.y); ctx.scale(z * e.cote, z);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(0, 3, 62, 9, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = c('#5a3a1f'); ctx.fillRect(-46, -62, 4, 62); ctx.fillRect(42, -62, 4, 62);
+    // comptoir et marchandises
+    ctx.fillStyle = c('#7a5530'); ctx.fillRect(-48, -26, 96, 22);
+    ctx.fillStyle = c('#5e3e22'); ctx.fillRect(-48, -28, 96, 4);
+    for (let i = 0; i < 6; i++) { ctx.fillStyle = c(['#c0392b', '#e1a32a', '#6a9a3a', '#c0392b', '#d35400', '#8e5a2a'][i]); ctx.beginPath(); ctx.arc(-36 + i * 14, -32, 5, 0, 7); ctx.fill(); }
+    // toile rayée
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = c(i % 2 ? '#efe4cf' : e.toile);
+      ctx.beginPath(); ctx.moveTo(-54 + i * 13.5, -62); ctx.lineTo(-40 + i * 10, -84); ctx.lineTo(-30 + i * 10, -84); ctx.lineTo(-40.5 + (i + 1) * 13.5, -62); ctx.closePath(); ctx.fill();
     }
-    const fl = 1 + Math.sin(T * 8) * 0.06 + Math.sin(T * 19) * 0.04;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.5;
-    ctx.drawImage(sprites.glowO, fc.x - 180 * S * fl, fc.y - 200 * S * fl, 360 * S * fl, 300 * S * fl);
-    drawParticles('flame');
+    for (let i = 0; i < 8; i++) { ctx.fillStyle = c(i % 2 ? '#efe4cf' : e.toile); ctx.beginPath(); ctx.arc(-47 + i * 13.5, -62, 6.75, 0, Math.PI); ctx.fill(); }
+    // tonneau et caisse
+    ctx.fillStyle = c('#6b4423'); ctx.beginPath(); ctx.roundRect(54, -24, 20, 26, 6); ctx.fill();
+    ctx.fillStyle = c('#3d3d42'); ctx.fillRect(54, -18, 20, 2); ctx.fillRect(54, -6, 20, 2);
+    ctx.fillStyle = c('#8a6a42'); ctx.fillRect(-74, -16, 20, 18); ctx.strokeStyle = c('#5a4026'); ctx.lineWidth = 1.5; ctx.strokeRect(-74, -16, 20, 18);
     ctx.restore();
   }
 
@@ -388,6 +523,14 @@ const Village = (() => {
 
   function echelle(y) {
     if (!geo) return S;
+    const y0 = geo.fc.y - geo.ry, yR = H * (HOR + 0.135);
+    if (y < y0) {
+      // au-delà de la place, on rejoint l'échelle des maisons (un villageois à peine plus grand que sa porte)
+      const rang = (yy) => 0.42 + ((yy - H * (HOR + 0.03)) / (H * 0.105)) * 0.38;
+      if (y <= yR) return S * Math.max(0.12, 0.6 * rang(y));
+      const k = (y - yR) / Math.max(1, y0 - yR);
+      return S * (0.6 * 0.8 + k * (0.78 * geo.k - 0.48));
+    }
     const depth = Math.max(0, Math.min(1.25, (y - (geo.fc.y - geo.ry)) / (2 * geo.ry)));
     return S * (0.78 + depth * 0.55) * geo.k;
   }
@@ -398,8 +541,25 @@ const Village = (() => {
     if (p.pos) return { x: fc.x + p.pos[0] * rx, y: fc.y + p.pos[1] * ry, assis: p.siege != null };
     const h = p.home;
     const enJeu = p.inGame && p.alive;
+    const m = enJeu && NUIT_PHASES.has(phaseCour) && maisonDe(p);
+    if (m) return { x: m.x, y: m.y + 1, assis: false, maison: m };
     if (phaseCour === 'debat' && enJeu) return { x: fc.x + (h.x - fc.x) * 0.8, y: fc.y + (h.y - fc.y) * 0.8, assis: false };
     return { x: h.x, y: h.y, assis: enJeu };
+  }
+
+  /** La maison d'un joueur : une maison intacte, la plus proche de sa place sur la place (une par joueur si possible). */
+  function maisonDe(p) {
+    let m = maisonJ.get(p.id);
+    if (m && !m.fire && houses.includes(m)) return m;
+    const prises = new Set([...maisonJ.entries()].filter(([id]) => id !== p.id).map(([, h]) => h));
+    const libres = houses.filter((h) => !h.fire && !prises.has(h));
+    const pool = libres.length ? libres : houses.filter((h) => !h.fire);
+    if (!pool.length) return null;
+    const hx = p.home.x;
+    // de préférence les rangées de devant, mieux visibles
+    m = pool.reduce((a, b) => (Math.abs(b.x - hx) - b.sc * 300 * S < Math.abs(a.x - hx) - a.sc * 300 * S ? b : a));
+    maisonJ.set(p.id, m);
+    return m;
   }
 
   function bouger(dt) {
@@ -408,15 +568,30 @@ const Village = (() => {
     for (const p of players) {
       const t = cible(p);
       let c = cur.get(p.id);
-      if (!c) { c = { x: t.x, y: t.y }; cur.set(p.id, c); }
+      if (!c || (p.inGame && !p.alive)) { c = { x: t.x, y: t.y }; cur.set(p.id, c); }
       const dx = t.x - c.x, dy = t.y - c.y, d = Math.hypot(dx, dy);
       if (d > 1) {
-        const k = Math.min(1, (v * dt) / d);
-        c.x += dx * k; c.y += dy * k;
-        p.dir = dx < -0.5 ? -1 : dx > 0.5 ? 1 : p.dir;
+        // contourner le puits plutôt que de le traverser
+        let wx = t.x, wy = t.y;
+        const fc = geo.fc, R = 62 * S;
+        const u = Math.max(0, Math.min(1, ((fc.x - c.x) * dx + (fc.y - c.y) * dy) / (d * d)));
+        const px = c.x + dx * u - fc.x, py = (c.y + dy * u - fc.y) * 1.8;
+        if (u > 0 && u < 1 && Math.hypot(px, py) < R) {
+          const cote = (c.x + dx * u) >= fc.x ? 1 : -1;
+          wx = fc.x + cote * R * 1.5; wy = fc.y;
+        }
+        const ex = wx - c.x, ey = wy - c.y, e = Math.hypot(ex, ey) || 1;
+        const k = Math.min(1, (v * dt) / e);
+        c.x += ex * k; c.y += ey * k;
+        p.dir = ex < -0.5 ? -1 : ex > 0.5 ? 1 : p.dir;
       }
       p.moving = d > 1;
       p.assis = t.assis && !p.moving;
+      p.maison = t.maison || null;
+      // il s'efface en passant la porte, et réapparaît en sortant
+      c.fondu = Math.min(1, t.maison ? Math.min(c.fondu ?? 1, d / (12 * S)) : (c.fondu ?? 1) + dt * 3);
+      p.fondu = c.fondu;
+      p.dedans = !!t.maison && d <= 1;
       p.x = c.x; p.y = c.y; p.sc = echelle(c.y);
     }
   }
@@ -424,6 +599,43 @@ const Village = (() => {
   function rondinLibre(i) {
     const sl = slots[i];
     return sl && sl.owner.alive && sl.owner.inGame && !players.some((p) => p.id !== meId && p.alive && p.siege === i);
+  }
+
+  /** Panneau de bois planté à l'entrée : « Winton ». */
+  function drawPanneau() {
+    const { x, y, sc } = panneau;
+    ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, 2, 62, 7, 0, 0, 7); ctx.fill();
+    // poteaux
+    for (const px of [-44, 44]) {
+      ctx.fillStyle = '#4a2f18'; ctx.beginPath(); ctx.roundRect(px - 4, -78, 8, 80, 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,220,160,0.12)'; ctx.fillRect(px - 4, -78, 2.5, 80);
+      ctx.fillStyle = '#3a2412'; ctx.beginPath(); ctx.moveTo(px - 5, -78); ctx.lineTo(px, -85); ctx.lineTo(px + 5, -78); ctx.fill();
+    }
+    // planche, légèrement de travers
+    ctx.save(); ctx.translate(0, -52); ctx.rotate(-0.03 + Math.sin(T * 0.7) * 0.004);
+    ctx.fillStyle = '#7a5230'; ctx.beginPath(); ctx.roundRect(-60, -20, 120, 40, 5); ctx.fill();
+    ctx.strokeStyle = '#3a2412'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = 'rgba(40,20,8,0.35)'; ctx.lineWidth = 1;
+    for (const yy of [-9, 4, 13]) { ctx.beginPath(); ctx.moveTo(-56, yy); ctx.bezierCurveTo(-20, yy - 2, 20, yy + 2, 56, yy); ctx.stroke(); }
+    ctx.beginPath(); ctx.ellipse(-30, 9, 4, 2, 0, 0, 7); ctx.stroke();
+    // clous
+    ctx.fillStyle = '#2a2a2a';
+    for (const [cx, cy] of [[-52, -12], [52, -12], [-52, 12], [52, 12]]) { ctx.beginPath(); ctx.arc(cx, cy, 2, 0, 7); ctx.fill(); }
+    // nom gravé
+    ctx.font = 'bold 26px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,225,170,0.35)'; ctx.fillText('Winton', 1, 2);
+    ctx.fillStyle = '#2a1608'; ctx.fillText('Winton', 0, 1);
+    ctx.restore();
+    // petite lanterne accrochée au poteau droit
+    const fl = 0.85 + Math.sin(T * 11) * 0.08 + Math.sin(T * 5.3) * 0.06;
+    const g = ctx.createRadialGradient(50, -70, 0, 50, -70, 30 * fl);
+    g.addColorStop(0, `rgba(255,200,100,${0.35 * nightT + 0.1})`); g.addColorStop(1, 'rgba(255,160,60,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(50, -70, 30 * fl, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#222'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(48, -79); ctx.lineTo(54, -79); ctx.lineTo(54, -76); ctx.stroke();
+    ctx.fillStyle = '#333'; ctx.fillRect(50, -76, 8, 2); ctx.fillRect(50, -64, 8, 2);
+    ctx.fillStyle = `rgba(255,${200 + fl * 30 | 0},110,0.95)`; ctx.fillRect(51, -74, 6, 10);
+    ctx.restore();
   }
 
   function drawRondin(sl) {
@@ -499,7 +711,32 @@ const Village = (() => {
     ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 0.5);
   }
 
+  /** Joueur rentré chez lui : rien qu'une porte entrouverte, et son nom s'il peut être désigné. */
+  function drawDedans(p) {
+    const h = p.maison, dw = h.w * 0.18, dh = h.h * 0.55;
+    const cible = targetable.has(p.id), sel = selected.has(p.id), hov = hover === p.id;
+    if (cible || sel) {
+      const pulse = 0.5 + Math.sin(T * 5) * 0.25;
+      ctx.save();
+      ctx.globalAlpha = sel ? 0.9 : hov ? 0.8 : pulse * 0.6;
+      ctx.drawImage(sel ? sprites.glowR : sprites.glowW, h.x - h.w * 0.6, h.y - h.h * 1.3, h.w * 1.2, h.h * 1.6);
+      ctx.restore();
+    }
+    // rai de lumière sous la porte
+    ctx.fillStyle = `rgba(255,200,110,${0.25 + nightT * 0.5})`;
+    ctx.fillRect(h.x - dw / 2, h.y - 2 * S * h.sc, dw, 1.6 * S * h.sc);
+  }
+  /** Noms au-dessus de tout, pour qu'aucune maison ne les cache. */
+  function drawNomDedans(p) {
+    if (!p.dedans || !p.alive || !p.maison) return;
+    const h = p.maison, cible = targetable.has(p.id), sel = selected.has(p.id);
+    if (!(cible || sel || p.id === meId)) return;
+    const nm = (p.id === meId ? '★ ' : '') + p.name;
+    label(h.x, h.y + 10 * S * Math.max(0.6, h.sc), nm, sel ? '#ff9a80' : p.id === meId ? '#ffd98a' : '#f4e6c8');
+  }
+
   function drawPlayer(p) {
+    if (p.dedans && p.alive) return drawDedans(p);
     const dead = !p.alive && p.inGame;
     const da = deathAnim.get(p.id);
     const k = da ? (T - da) / 1.6 : 2;
@@ -508,6 +745,7 @@ const Village = (() => {
       ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.sc, p.sc);
       if (dead) { ctx.rotate(Math.min(1, k * 1.6) * 1.4); ctx.globalAlpha = 1 - k; }
       if (!p.connected) ctx.globalAlpha *= 0.45;
+      if (p.fondu != null && p.fondu < 1) ctx.globalAlpha *= p.fondu;
       // halo des cibles possibles
       if (targetable.has(p.id) || selected.has(p.id)) {
         const sel = selected.has(p.id), hov = hover === p.id;
@@ -551,6 +789,7 @@ const Village = (() => {
   }
 
   function drawBubble(p) {
+    if (p.dedans) return;
     const b = bubbles.get(p.id);
     if (!b || b.until < T) return;
     const a = Math.min(1, (b.until - T) * 2, (T - b.start) * 6);
@@ -607,11 +846,13 @@ const Village = (() => {
     };
     const fc = fireCenter();
     const fl = 1 + Math.sin(T * 8) * 0.05 + Math.sin(T * 21) * 0.03;
-    hole(fc.x, fc.y - 30 * S, Math.max(340 * S, (focusR - focusL) * 0.42) * fl, 1);
+    hole(fc.x, fc.y - 30 * S, Math.max(340 * S, (focusR - focusL) * 0.42), 0.55);
+    for (const b of braseros) hole(b.x, b.y - 40 * b.sc, 230 * b.sc * fl, 0.85);
     for (const h of houses) {
       if (h.fire) hole(h.x, h.y - h.h, h.w * 1.6 * (0.9 + Math.sin(T * 6 + h.seed) * 0.08), 0.85 * h.fireAmt);
       else if (h.win) hole(h.x, h.y - h.h * 0.6, h.w * 0.6, 0.4);
     }
+    if (panneau) hole(panneau.x + 30 * panneau.sc, panneau.y - 62 * panneau.sc, 120 * S, 0.65);
     for (const p of players) {
       if (p.alive && p.avatar && (['lanterne', 'torche', 'bougie', 'boule'].includes(p.avatar.accessoire) || ['feufollet'].includes(p.avatar.compagnon) || p.avatar.chapeau === 'aureole')) hole(p.x, p.y - 30 * p.sc, 90 * p.sc, 0.7);
     }
@@ -679,7 +920,10 @@ const Village = (() => {
       ...(enPartie ? slots.filter((sl) => sl.owner.alive).map((sl) => [sl.y + 0.5, () => drawRondin(sl)]) : []),
       ...houses.map((h) => [h.y, () => drawHouse(h)]),
       ...players.map((p) => [p.y, () => drawPlayer(p)]),
-      [fc.y, drawBonfire],
+      [fc.y, drawPuits],
+      ...braseros.map((b) => [b.y, () => drawBrasero(b)]),
+      ...etals.map((e) => [e.y, () => drawEtal(e)]),
+      ...(panneau ? [[panneau.y, drawPanneau]] : []),
     ];
     scene.sort((a, b) => a[0] - b[0]).forEach(([, f]) => f());
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; drawParticles('ember'); ctx.restore();
@@ -689,6 +933,7 @@ const Village = (() => {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; drawParticles('flame'); drawParticles('ember'); ctx.restore();
     drawVoteLines();
     drawMarque();
+    players.forEach(drawNomDedans);
     players.forEach(drawBubble);
     drawMood();
     requestAnimationFrame(frame);
@@ -699,6 +944,11 @@ const Village = (() => {
     const x = ev.clientX - r.left, y = ev.clientY - r.top;
     let best = null;
     for (const p of [...players].sort((a, b) => b.y - a.y)) {
+      if (p.dedans && p.maison) {
+        const h = p.maison;
+        if (x > h.x - h.w / 2 && x < h.x + h.w / 2 && y > h.y - h.h - h.roof && y < h.y + 14 * S) { best = p; break; }
+        continue;
+      }
       if (x > p.x - 22 * p.sc && x < p.x + 22 * p.sc && y > p.y - 80 * p.sc && y < p.y + 20 * p.sc) { best = p; break; }
     }
     return best;
@@ -739,7 +989,7 @@ const Village = (() => {
       });
       requestAnimationFrame(frame);
     },
-    /** Zone libre de l'écran (hors panneaux) : le feu de camp s'y centre. */
+    /** Zone libre de l'écran (hors panneaux) : la place s'y centre. */
     setFocus(l, r) { if (l !== focusL || r !== focusR) { focusL = l; focusR = r; buildHouses(); layout(); } },
     setPlayers(list, me) {
       meId = me;

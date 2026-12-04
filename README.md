@@ -3,10 +3,12 @@
 Jeu de loup-garou pour jouer à plusieurs, hébergé sur le PC de l'hôte (même principe que La Taverne, le JDR).
 Les joueurs n'installent rien : ils ouvrent un lien dans leur navigateur (PC, tablette ou téléphone).
 
-Le village de Cendreval, vu d'un peu au-dessus, s'étend en rangées jusqu'à la forêt. Il est intact au début ;
+Le village de Winton, vu d'un peu au-dessus, s'étend en rangées jusqu'à la forêt ; un panneau de bois à son nom, éclairé par une lanterne, se dresse à l'entrée. Il est intact au début ;
 à chaque innocent qui meurt, une maison de plus prend feu, d'un côté puis de l'autre. La scène est entièrement animée
 (flammes, fumée, braises, étoiles, brume, lucioles, yeux des loups dans la forêt, passage du jour à la nuit).
-Les joueurs se tiennent en cercle autour du grand feu de camp,
+À la tombée de la nuit, chaque villageois rentre dormir dans sa maison (on clique alors sur la maison pour le désigner) ;
+au matin, tous ressortent et reviennent sur la place.
+Les joueurs se tiennent en cercle sur la place pavée, autour du vieux puits, entre les braseros et les étals du marché,
 avec leur personnage qui respire, cligne des yeux et parle quand ils écrivent.
 
 ## Lancer une partie
@@ -14,7 +16,7 @@ avec leur personnage qui respire, cligne des yeux et parle quand ils écrivent.
 1. Double-clique sur **`LoupGarou.exe`**. Le navigateur s'ouvre tout seul, et la fenêtre noire
    affiche les adresses, le mot de passe de l'hôte et le lien Internet.
 2. Crée ton personnage, coche **« Je suis l'hôte »** et saisis le mot de passe (`lune` par défaut).
-3. Clique sur **🔗 Inviter** et envoie le lien aux joueurs. Chacun crée son personnage et rejoint le feu de camp.
+3. Clique sur **🔗 Inviter** et envoie le lien aux joueurs. Chacun crée son personnage et rejoint la place du village.
 4. Règle la partie dans le panneau **🔥 Préparation**, puis **🌙 Lancer la partie**.
 
 Laisse la fenêtre noire ouverte pendant toute la partie : la fermer arrête le serveur.
@@ -82,7 +84,7 @@ La nuit tombe dès que tout le monde a lu le sien (40 s au plus). Le rôle reste
 - **Règles** : élection du Maire, révéler le rôle des morts, les morts voient tous les rôles,
   la Sorcière peut se sauver elle-même, l'hôte joue (sinon il anime et voit tout).
 - **Durées** : temps par rôle la nuit, durée du débat, durée du vote, risque de la Petite Fille.
-- Pendant la partie : **⏭ Passer** (étape suivante), **🏠 Arrêter** (retour au feu de camp), et ✕ pour renvoyer un joueur.
+- Pendant la partie : **⏭ Passer** (étape suivante), **🏠 Arrêter** (retour sur la place), et ✕ pour renvoyer un joueur.
 
 Les réglages sont gardés pour la prochaine fois (`data/reglages.json`).
 
@@ -90,7 +92,7 @@ Les réglages sont gardés pour la prochaine fois (`data/reglages.json`).
 
 Nuit : Voleur, Cupidon, Amoureux et Enfant Sauvage (1re nuit), Voyante, Garde, Loups-Garous (+ Petite Fille), Loup Noir, Loup Blanc (une nuit sur deux), Sorcière, Joueur de Flûte.
 Jour : annonce des morts, derniers mots du Chasseur ou du Maire, élection du Maire,
-débat (chacun se promène librement en cliquant sur le sol ; le vote commence dès que tous les vivants sont assis sur un rondin autour du feu, ou à la fin du temps), vote (flèches visibles par tous), départage par le Maire en cas d'égalité, verdict.
+débat (chacun se promène librement en cliquant sur le sol ; le vote commence dès que tous les vivants sont assis sur un rondin autour du puits, ou à la fin du temps), vote (flèches visibles par tous), départage par le Maire en cas d'égalité, verdict.
 
 Un rôle mort ou resté au centre est quand même « appelé » la nuit, pour une durée au hasard : impossible de deviner.
 Tout est décidé par le serveur : chaque joueur ne reçoit que ce qu'il a le droit de savoir.

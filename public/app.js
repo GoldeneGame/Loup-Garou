@@ -123,7 +123,7 @@ function rendreBandeau() {
   if (S.phase === 'succession' && S.actor) texte = `${nomDe(S.actor)}, le Maire, désigne son successeur.`;
   if (S.phase === 'departage' && S.captain) texte = `Égalité ! ${nomDe(S.captain)}, le Maire, a le dernier mot.`;
   if (S.phase === 'verdict' || S.phase === 'aube' || S.phase === 'fin') texte = (S.log.slice(-1)[0]?.t) || texte;
-  if (S.phase === 'lobby') texte = `${S.players.length} villageois autour du feu`;
+  if (S.phase === 'lobby') texte = `${S.players.length} villageois sur la place`;
   $('#phaseTitre').textContent = titre;
   $('#phaseTexte').textContent = texte;
   const hote = !!moi()?.host;
@@ -264,7 +264,7 @@ function rendreLobby() {
     b.onclick = () => envoyer({ type: 'start' });
     lr.append(b);
   } else {
-    lr.append(el('p', 'attente', "En attendant que l'hôte lance la partie, réchauffe-toi près du feu…"));
+    lr.append(el('p', 'attente', "En attendant que l'hôte lance la partie, flâne sur la place du village…"));
   }
 }
 
@@ -667,7 +667,7 @@ function rendreAction() {
     } else if (k === 'debat') {
       titre = '🗣 Débattez !';
       const prets = S.players.filter((p) => p.ready).length, vivants = S.players.filter((p) => p.alive && !p.spectator).length;
-      info = `Promène-toi dans le village (clique sur le sol), accuse, défends-toi… Le vote commence dès que tout le monde est assis sur un rondin autour du feu (${prets}/${vivants}).`;
+      info = `Promène-toi dans le village (clique sur le sol), accuse, défends-toi… Le vote commence dès que tout le monde est assis sur un rondin autour du puits (${prets}/${vivants}).`;
       const r = Village.monRondin();
       const b = el('button', a.ready ? 'actif' : 'principal', a.ready ? '🚶 Me lever et me promener' : "🪵 M'asseoir sur mon rondin");
       b.disabled = !a.ready && r && !r.libre;
@@ -743,7 +743,7 @@ function montrerFin() {
   if (!S || S.phase !== 'fin') return;
   const w = S.winners || { camp: 'personne', ids: [] };
   const titres = {
-    village: ['🏆 Victoire du village !', 'Les loups ont été démasqués. Cendreval peut enfin dormir en paix.'],
+    village: ['🏆 Victoire du village !', 'Les loups ont été démasqués. Winton peut enfin dormir en paix.'],
     loups: ['🐺 Victoire des Loups-Garous !', 'La meute a dévoré tout le village…'],
     ange: ['😇 Victoire de l\'Ange !', 'Exécuté au premier vote, il rejoint le ciel en riant de vous tous.'],
     flute: ['🎶 Victoire du Joueur de Flûte !', 'Tout le village danse au son de sa flûte, envoûté pour toujours.'],
@@ -874,7 +874,7 @@ $('#accueil').addEventListener('click', (e) => { if (e.target.id === 'accueil' &
 $('#bPerso').onclick = () => ouvrirCreation(true);
 $('#bSon').onclick = () => { Sound.start(); Sound.toggle(); rendreBandeau(); };
 $('#bPasser').onclick = () => envoyer({ type: 'skip' });
-$('#bArreter').onclick = () => { if (confirm('Arrêter la partie et revenir au feu de camp ?')) envoyer({ type: 'lobby' }); };
+$('#bArreter').onclick = () => { if (confirm('Arrêter la partie et revenir sur la place du village ?')) envoyer({ type: 'lobby' }); };
 $('#bHote').onclick = () => {
   const mdp = prompt("Mot de passe de l'hôte :");
   if (mdp) envoyer({ type: 'host_login', password: mdp });

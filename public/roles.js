@@ -90,7 +90,7 @@ const ROLES = {
 const ORDRE_ROLES = ['loup_garou', 'loup_noir', 'loup_blanc', 'villageois', 'voyante', 'sorciere', 'chasseur', 'cupidon', 'petite_fille', 'garde', 'enfant_sauvage', 'fossoyeur', 'bouc_emissaire', 'mentaliste', 'ange', 'joueur_flute', 'voleur'];
 
 const PHASES = {
-  lobby: { titre: 'Autour du feu', texte: "Les villageois se rassemblent. L'hôte prépare la partie.", nuit: true },
+  lobby: { titre: 'Sur la place', texte: "Les villageois se rassemblent. L'hôte prépare la partie.", nuit: true },
   distribution: { titre: 'La distribution', texte: 'Chacun découvre sa carte en secret…', nuit: true },
   voleur: { titre: 'Nuit — le Voleur', texte: 'Le Voleur se réveille et peut échanger sa carte.', nuit: true },
   cupidon: { titre: 'Nuit — Cupidon', texte: 'Cupidon se réveille et désigne deux amoureux.', nuit: true },
@@ -104,7 +104,7 @@ const PHASES = {
   joueur_flute: { titre: 'Nuit — le Joueur de Flûte', texte: 'Une mélodie envoûtante s\'élève dans la nuit…', nuit: true },
   loup_blanc: { titre: 'Nuit — le Loup Blanc', texte: 'Le Loup Blanc se réveille… et regarde sa meute avec appétit.', nuit: true },
   sorciere: { titre: 'Nuit — la Sorcière', texte: 'La Sorcière se réveille et prépare ses potions.', nuit: true },
-  aube: { titre: "L'aube", texte: 'Le jour se lève sur Cendreval…', nuit: false },
+  aube: { titre: "L'aube", texte: 'Le jour se lève sur Winton…', nuit: false },
   chasseur: { titre: 'Le Chasseur', texte: 'Le Chasseur, dans un dernier souffle, bande son arc…', nuit: false },
   succession: { titre: 'Succession', texte: 'Le Maire mourant désigne son successeur.', nuit: false },
   election: { titre: 'Élection du Maire', texte: "Le village élit son Maire : sa voix comptera double, et il tranchera les égalités.", nuit: false },

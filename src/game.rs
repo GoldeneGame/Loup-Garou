@@ -247,7 +247,7 @@ pub struct Player {
     notes: Vec<String>,
     known: HashSet<u32>,
     ready: bool,
-    /// Position libre pendant le débat (en rayons du cercle, depuis le feu), et rondin où il est assis.
+    /// Position libre pendant le débat (en rayons du cercle, depuis le puits), et rondin où il est assis.
     pos: Option<(f32, f32)>,
     siege: Option<usize>,
     parti_depuis: Option<Instant>,
@@ -611,7 +611,7 @@ impl Game {
         let txt = if spectator {
             format!("👁 {name} observe la partie.")
         } else {
-            format!("🔥 {name} rejoint le feu de camp.")
+            format!("🔥 {name} rejoint la place du village.")
         };
         self.push_log(txt, "info");
         self.attach(conn, id);
@@ -1101,7 +1101,7 @@ impl Game {
         self.log.clear();
         self.chat.clear();
         self.chat_epoch += 1;
-        self.push_log("🔥 Retour au feu de camp. L'hôte prépare la prochaine partie.".into(), "info");
+        self.push_log("🔥 Retour sur la place du village. L'hôte prépare la prochaine partie.".into(), "info");
     }
 
     fn start_night(&mut self) {
@@ -1403,7 +1403,7 @@ impl Game {
             "ange" => "😇 L'Ange a été exécuté au premier vote : il rejoint le ciel… et gagne seul !",
             "flute" => "🎶 Tout le village est sous le charme du Joueur de Flûte : il gagne seul !",
             "loup_blanc" => "🤍 Le Loup Blanc a trahi sa meute : seul survivant, il hurle à la lune…",
-            _ => "🕯 Il ne reste plus personne à Cendreval…",
+            _ => "🕯 Il ne reste plus personne à Winton…",
         };
         self.push_log(txt.into(), "fin");
         self.winners = Some((camp, ids));

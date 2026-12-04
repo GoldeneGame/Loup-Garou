@@ -286,7 +286,7 @@ async fn main() {
     let lan: Vec<String> = ip_locale().map(|ip| format!("http://{ip}:{}", cfg.port)).into_iter().collect();
     game.lock().unwrap().liens = lan.clone();
 
-    println!("\n  🐺  La Nuit des Loups — le feu de camp est allumé !\n");
+    println!("\n  🐺  La Nuit des Loups — les braseros de Winton sont allumés !\n");
     println!("  Sur ce PC          :  {url}");
     for l in &lan {
         println!("  Réseau local       :  {l}");

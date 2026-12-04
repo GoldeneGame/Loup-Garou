@@ -4,9 +4,9 @@
    quel que soit l'hôte. */
 
 const OBJECTIFS = [
-  { id: 'veteran', titre: 'Vétéran de Cendreval', desc: 'Jouer 10 parties', max: 10, val: (s) => s.parties, skin: ['tenue', 'royale'] },
+  { id: 'veteran', titre: 'Vétéran de Winton', desc: 'Jouer 10 parties', max: 10, val: (s) => s.parties, skin: ['tenue', 'royale'] },
   { id: 'fleau', titre: 'Fléau du village', desc: 'Gagner 3 parties dans le camp des loups', max: 3, val: (s) => s.victoiresLoups, skin: ['chapeau', 'masque_loup'] },
-  { id: 'sauveur', titre: 'Sauveur de Cendreval', desc: 'Gagner 3 parties dans le camp du village', max: 3, val: (s) => s.victoiresVillage, skin: ['chapeau', 'laurier'] },
+  { id: 'sauveur', titre: 'Sauveur de Winton', desc: 'Gagner 3 parties dans le camp du village', max: 3, val: (s) => s.victoiresVillage, skin: ['chapeau', 'laurier'] },
   { id: 'survivant', titre: 'Increvable', desc: 'Être encore en vie à la fin de 5 parties', max: 5, val: (s) => s.survies, skin: ['compagnon', 'feufollet'] },
   { id: 'ame', titre: 'Âme errante', desc: 'Mourir 8 fois', max: 8, val: (s) => s.morts, skin: ['accessoire', 'faux'] },
   { id: 'polyvalent', titre: 'Mille visages', desc: 'Jouer 6 rôles différents', max: 6, val: (s) => Object.keys(s.roles).length, skin: ['accessoire', 'boule'] },
