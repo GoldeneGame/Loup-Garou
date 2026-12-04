@@ -3,7 +3,8 @@
 Jeu de loup-garou pour jouer à plusieurs, hébergé sur le PC de l'hôte (même principe que La Taverne, le JDR).
 Les joueurs n'installent rien : ils ouvrent un lien dans leur navigateur (PC, tablette ou téléphone).
 
-Le village de Winton, vu d'un peu au-dessus, s'étend en rangées jusqu'à la forêt ; un panneau de bois à son nom, éclairé par une lanterne, se dresse à l'entrée. Il est intact au début ;
+Le village de Winton, vu d'un peu au-dessus, remplit tout l'écran : ruelles pavées, maisons à colombages jusqu'au rempart,
+une église face à la grand-place, des tonneaux et charrettes dans les ruelles ; un panneau de bois à son nom, éclairé par une lanterne, se dresse à l'entrée. Il est intact au début ;
 à chaque innocent qui meurt, une maison de plus prend feu, d'un côté puis de l'autre. La scène est entièrement animée
 (flammes, fumée, braises, étoiles, brume, lucioles, yeux des loups dans la forêt, passage du jour à la nuit).
 À la tombée de la nuit, chaque villageois rentre dormir dans sa maison (on clique alors sur la maison pour le désigner) ;

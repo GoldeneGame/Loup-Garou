@@ -22,12 +22,12 @@ const Village = (() => {
   let geo = null, slots = [], phaseCour = 'lobby', movable = false, onMove = null, marque = null;
   const cur = new Map();
   let flashCol = null, flashT = 0;
-  let touffes = [];
 let houses = [], trees = [], stars = [], hills = [], hills2 = [], eyes = [], flies = [], clouds = [];
   const parts = [];
   let sprites = {};
   let lightCv, lctx, burning = 0;
 let pave = null, paveCle = '', braseros = [], etals = [];
+let place = null, sol = null, eglise = null, decor = [], tours = [];
   // Vue plongeante : l'horizon est haut, le puits au milieu de la place.
   const HOR = 0.30, FEU = 0.62;
 
@@ -60,43 +60,77 @@ let pave = null, paveCle = '', braseros = [], etals = [];
 
     buildHouses();
     eyes = Array.from({ length: 7 }, () => ({ x: Math.random(), y: rand(-6, 14), open: 0, next: rand(2, 12), dur: rand(2, 5), size: rand(0.8, 1.3) }));
-    touffes = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: rand(horizon + 4, H), r: rand(6, 18) * S }));
     flies = Array.from({ length: 26 }, () => ({ x: Math.random() * W, y: rand(horizon, H), vx: rand(-10, 10), vy: rand(-6, 6), ph: Math.random() * 7 }));
   }
 
-  /** Maisons en rangées vers l'horizon, de plus en plus petites, autour de la place (aucune en feu au départ). */
+  /** Taille d'une maison selon sa profondeur : minuscules à l'horizon, grandes au premier plan. */
+  function tailleMaison(y) {
+    const f = y / H;
+    if (f <= HOR + 0.135) return 0.42 + ((f - HOR - 0.03) / 0.105) * 0.38;
+    return Math.min(1.6, 0.8 + ((f - HOR - 0.135) / 0.25) * 0.7);
+  }
+
+  /** Le village entier : la place au centre, des maisons tout autour jusqu'aux bords, l'église, le rempart. */
   function buildHouses() {
     const L = focusL, span = Math.max(400, (focusR || W) - focusL);
     const cx = L + span / 2, cy = H * FEU;
     const ryJ = Math.max(Math.min(span * 0.42 * 0.55, H * 0.21), 150 * S);
     const rx = Math.max(span * 0.42, ryJ * 1.3) + 40 * S, ry = ryJ + 30 * S;
+    place = { cx, cy, rx, ry };
     houses = [];
     maisonJ.clear();
     // le panneau à l'entrée du village, côté gauche de la place
     panneau = { x: L + span * 0.07 + 50 * S, y: H * (HOR + 0.2), sc: S * 0.95 };
-    const rangees = [[HOR + 0.03, 0.42], [HOR + 0.075, 0.6], [HOR + 0.135, 0.8]];
+    // l'église, face à la place
+    eglise = { x: cx + span * 0.02, y: cy - ry + 6 * S };
+    const libre = (x, y, w, hTot) => {
+      const dy = (y - cy) / ry;
+      // pas sur la place, ni devant elle
+      if (Math.abs(dy) < 1 && Math.abs(x - cx) < rx * Math.sqrt(1 - dy * dy) + w * 0.7) return false;
+      if (y > cy) {
+        // devant la place : le toit ne doit pas mordre sur le cercle des joueurs
+        const dyT = (y - hTot - cy) / ry, bord = Math.abs(x - cx) - w / 2;
+        if (Math.abs(dyT) < 1 && bord < rx * 0.86 * Math.sqrt(1 - dyT * dyT)) return false;
+        if (y - hTot < cy + ry && bord < rx * 0.5) return false;
+      }
+      if (Math.abs(x - panneau.x) < 110 * S && Math.abs(y - panneau.y) < 90 * S) return false;
+      if (Math.abs(x - eglise.x) < 150 * S + w * 0.5 && y > eglise.y - 70 * S && y < eglise.y + 50 * S) return false;
+      return true;
+    };
     let k = 0;
-    for (const [fy, sc] of rangees) {
-      const y0 = H * fy, pas = 340 * S * sc;
-      const n = Math.floor(span / pas);
-      for (let i = 0; i < n; i++) {
+    // rangées successives de l'horizon jusqu'au bas de l'écran
+    for (let y0 = H * (HOR + 0.03); y0 < H * 1.08;) {
+      const sc = tailleMaison(y0);
+      const pas = 215 * S * sc;
+      for (let x = -40 * S + Math.random() * pas * 0.5; x < W + 60 * S; x += pas * rand(0.85, 1.2)) {
         const w = rand(95, 135) * S * sc;
-        const x = L + (i + 0.5) * (span / n) + rand(-0.3, 0.3) * pas;
-        const y = y0 + rand(-10, 10) * S * sc;
-        // pas de maison sur la place (là où se tiennent les joueurs)
-        const dy = (y - cy) / ry;
-        if (Math.abs(dy) < 1 && Math.abs(x - cx) < rx * Math.sqrt(1 - dy * dy) + w * 0.6) continue;
-        if (Math.abs(x - panneau.x) < 110 * S && Math.abs(y - panneau.y) < 70 * S) continue;
-        if (Math.random() < 0.25) continue;
+        const y = y0 + rand(-8, 8) * S * sc;
+        const hh = w * rand(0.55, 0.7), roof = w * rand(0.45, 0.6);
+        if (!libre(x, y, w, hh + roof)) continue;
+        if (Math.random() < 0.16) continue; // une ruelle
         houses.push({
-          x, y, w, h: w * rand(0.55, 0.7), roof: w * rand(0.45, 0.6), sc,
-          wall: ['#6e5a45', '#7a6650', '#5d4c3b', '#857057'][k % 4], roofCol: ['#4a3826', '#5a4029', '#3f3022', '#6b4a2b'][(k * 3) % 4],
-          fire: false, fireAmt: 0, seed: Math.random() * 10, win: Math.random() < 0.8,
+          x, y, w, h: hh, roof, sc,
+          wall: ['#6e5a45', '#7a6650', '#5d4c3b', '#857057', '#8c7a62', '#6a5442'][k % 6], roofCol: ['#4a3826', '#5a4029', '#3f3022', '#6b4a2b', '#7a3a26'][(k * 3) % 5],
+          fire: false, fireAmt: 0, seed: Math.random() * 10, win: Math.random() < 0.7,
         });
         k++;
       }
+      y0 += 62 * S * sc;
     }
     houses.sort((a, b) => a.y - b.y);
+    // tonneaux, charrettes, caisses dans les ruelles
+    decor = [];
+    for (let essai = 0; essai < 300 && decor.length < 12; essai++) {
+      const x = rand(0, W), y = rand(H * (HOR + 0.06), H * 0.98), sc = tailleMaison(y) * 0.8;
+      if (!libre(x, y, 90 * S * sc, 60 * S * sc)) continue;
+      if (houses.some((h) => Math.abs(h.x - x) < h.w * 0.75 + 30 * S * sc && Math.abs(h.y - y) < 40 * S * sc)) continue;
+      if (decor.some((d) => Math.hypot(d.x - x, d.y - y) < 120 * S)) continue;
+      decor.push({ x, y, sc, type: ['tonneaux', 'charrette', 'caisses', 'tonneaux', 'foin'][decor.length % 5] });
+    }
+    // le rempart à l'horizon, avec ses tours
+    tours = [];
+    for (let x = rand(30, 120) * S; x < W; x += rand(200, 300) * S) tours.push(x);
+    sol = null; paveCle = '';
     const n = burning; burning = 0;
     for (let i = 0; i < n; i++) igniteOne(false);
   }
@@ -287,14 +321,11 @@ let pave = null, paveCle = '', braseros = [], etals = [];
         }
       }
     }
-    // sol : terre battue des ruelles
-    const g = ctx.createLinearGradient(0, H * HOR, 0, H);
-    g.addColorStop(0, rgb(mix([118, 104, 78], [24, 22, 24], n)));
-    g.addColorStop(1, rgb(mix([128, 104, 72], [30, 22, 18], n)));
-    ctx.fillStyle = g; ctx.fillRect(0, H * HOR, W, H * (1 - HOR));
-    // touffes d'herbe rase le long des murs
-    ctx.fillStyle = rgb(mix([96, 112, 62], [20, 24, 22], n), 0.55);
-    for (const t of touffes) { ctx.beginPath(); ctx.ellipse(t.x, t.y, t.r, t.r * 0.35, 0, 0, 7); ctx.fill(); }
+    // sol : les ruelles pavées couvrent tout le village
+    if (!sol) sol = solPave();
+    ctx.drawImage(sol, 0, H * HOR, W, H * (1 - HOR));
+    if (n > 0.01) { ctx.fillStyle = `rgba(10,8,22,${0.66 * n})`; ctx.fillRect(0, H * HOR, W, H * (1 - HOR)); }
+    drawRempart();
     // la place pavée
     const pv = placePavee();
     if (pv) {
@@ -307,11 +338,138 @@ let pave = null, paveCle = '', braseros = [], etals = [];
     }
   }
 
+  /** Pavés des ruelles, en perspective : minuscules au loin, plus gros devant. */
+  function solPave() {
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(W); c.height = Math.ceil(H * (1 - HOR));
+    const g = c.getContext('2d');
+    g.fillStyle = '#4a4038'; g.fillRect(0, 0, c.width, c.height);
+    let y = 0, row = 0;
+    while (y < c.height) {
+      const prof = y / c.height;
+      const ph = (2.5 + prof * 12) * S, pw = ph * 1.8;
+      let x = (row % 2 ? -pw / 2 : 0) - Math.random() * pw * 0.3;
+      while (x < c.width) {
+        const w = pw * (0.75 + Math.random() * 0.45);
+        const v = 92 + Math.random() * 34 | 0, t = Math.random() * 12 - 6;
+        g.fillStyle = `rgb(${v + t + 6},${v + t * 0.5 - 2},${v - 14})`;
+        g.beginPath(); g.roundRect(x + 0.8, y + 0.8, w - 1.8, ph - 1.8, Math.min(3, ph * 0.3)); g.fill();
+        if (ph > 5) { g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x + 2, y + 1.2, w - 5, Math.max(1, ph * 0.16)); }
+        if (Math.random() < 0.03) { g.fillStyle = 'rgba(80,100,50,0.5)'; g.fillRect(x + w - 2, y + 1, 2, ph - 2); }
+        x += w;
+      }
+      y += ph; row++;
+    }
+    // le sol s'assombrit vers l'horizon (brume)
+    const f = g.createLinearGradient(0, 0, 0, c.height * 0.35);
+    f.addColorStop(0, 'rgba(120,120,130,0.55)'); f.addColorStop(1, 'rgba(120,120,130,0)');
+    g.fillStyle = f; g.fillRect(0, 0, c.width, c.height * 0.35);
+    return c;
+  }
+
+  /** Le rempart de pierre qui ceint le village, devant la forêt. */
+  function drawRempart() {
+    const n = nightT, y = H * HOR + 8 * S, h = 20 * S;
+    const pierre = rgb(mix([128, 120, 108], [30, 28, 38], n)), ombre = rgb(mix([96, 90, 82], [20, 19, 28], n));
+    ctx.fillStyle = pierre; ctx.fillRect(0, y - h, W, h);
+    ctx.fillStyle = ombre; ctx.fillRect(0, y - 3 * S, W, 3 * S);
+    for (let x = 0; x < W; x += 12 * S) ctx.fillRect(x, y - h - 6 * S, 7 * S, 6 * S);
+    ctx.fillStyle = pierre;
+    for (let x = 0; x < W; x += 12 * S) ctx.fillRect(x, y - h - 6 * S, 6 * S, 6 * S);
+    for (const tx of tours) {
+      ctx.fillStyle = ombre; ctx.fillRect(tx - 15 * S, y - 50 * S, 30 * S, 50 * S);
+      ctx.fillStyle = pierre; ctx.fillRect(tx - 15 * S, y - 50 * S, 24 * S, 50 * S);
+      ctx.fillStyle = rgb(mix([122, 58, 38], [32, 16, 18], n));
+      ctx.beginPath(); ctx.moveTo(tx - 19 * S, y - 50 * S); ctx.lineTo(tx, y - 80 * S); ctx.lineTo(tx + 19 * S, y - 50 * S); ctx.fill();
+      ctx.fillStyle = n > 0.4 ? `rgba(255,190,90,${n * 0.9})` : '#2a2420';
+      ctx.fillRect(tx - 2 * S, y - 40 * S, 4 * S, 7 * S);
+    }
+  }
+
+  /** L'église et son clocher, face à la place. */
+  function drawEglise() {
+    const { x, y } = eglise, n = nightT;
+    const c = (hex) => shade(hex, -n * 0.5);
+    ctx.save(); ctx.translate(x, y); ctx.scale(S, S);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, 2, 120, 10, 0, 0, 7); ctx.fill();
+    // nef
+    ctx.fillStyle = c('#a39883'); ctx.fillRect(-60, -78, 130, 78);
+    ctx.fillStyle = c('#8d8270'); for (let i = 0; i < 6; i++) ctx.fillRect(-60, -78 + i * 13, 130, 1.2);
+    ctx.fillStyle = c('#5a4a44'); ctx.beginPath(); ctx.moveTo(-68, -76); ctx.lineTo(5, -128); ctx.lineTo(78, -76); ctx.fill();
+    // contreforts
+    ctx.fillStyle = c('#8d8270'); for (const bx of [-60, -12, 36, 66]) ctx.fillRect(bx - 3, -50, 8, 50);
+    // rosace
+    const rose = n > 0.2 ? `rgba(255,${190 + Math.sin(T * 3) * 20 | 0},110,${0.5 + n * 0.5})` : c('#3a4a7a');
+    ctx.fillStyle = c('#6e6252'); ctx.beginPath(); ctx.arc(5, -95, 13, 0, 7); ctx.fill();
+    ctx.fillStyle = rose; ctx.beginPath(); ctx.arc(5, -95, 10, 0, 7); ctx.fill();
+    ctx.strokeStyle = c('#4a3e34'); ctx.lineWidth = 1.2;
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(5, -95); ctx.lineTo(5 + Math.cos(a) * 10, -95 + Math.sin(a) * 10); ctx.stroke(); }
+    // vitraux de la nef
+    for (const vx of [-36, 12, 48]) {
+      ctx.fillStyle = n > 0.2 ? `rgba(255,200,120,${0.4 + n * 0.5})` : c('#3a4a7a');
+      ctx.beginPath(); ctx.roundRect(vx - 5, -64, 10, 24, [5, 5, 0, 0]); ctx.fill();
+    }
+    // portail
+    ctx.fillStyle = c('#3a2614'); ctx.beginPath(); ctx.roundRect(-6, -34, 22, 34, [11, 11, 0, 0]); ctx.fill();
+    ctx.strokeStyle = c('#6e6252'); ctx.lineWidth = 2; ctx.stroke();
+    // clocher
+    ctx.fillStyle = c('#988c78'); ctx.fillRect(-100, -150, 42, 150);
+    ctx.fillStyle = c('#857a68'); ctx.fillRect(-100, -150, 10, 150);
+    ctx.fillStyle = c('#1d1814'); ctx.beginPath(); ctx.roundRect(-88, -136, 18, 26, [9, 9, 0, 0]); ctx.fill();
+    // la cloche se balance
+    const bal = Math.sin(T * 1.2) * 0.15;
+    ctx.save(); ctx.translate(-79, -132); ctx.rotate(bal);
+    ctx.fillStyle = c('#b58a2a'); ctx.beginPath(); ctx.moveTo(-6, 14); ctx.quadraticCurveTo(-6, 2, 0, 1); ctx.quadraticCurveTo(6, 2, 6, 14); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = c('#4a3e3a'); ctx.beginPath(); ctx.moveTo(-106, -150); ctx.lineTo(-79, -222); ctx.lineTo(-52, -150); ctx.fill();
+    ctx.strokeStyle = c('#c9a24a'); ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-79, -222); ctx.lineTo(-79, -240); ctx.moveTo(-86, -233); ctx.lineTo(-72, -233); ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Petits objets dans les ruelles. */
+  function drawDecor(d) {
+    const z = d.sc * S, n = nightT;
+    const c = (hex) => shade(hex, -n * 0.5);
+    ctx.save(); ctx.translate(d.x, d.y); ctx.scale(z, z);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(0, 2, 34, 7, 0, 0, 7); ctx.fill();
+    const tonneau = (x, y) => {
+      ctx.fillStyle = c('#6b4423'); ctx.beginPath(); ctx.roundRect(x - 10, y - 26, 20, 26, 6); ctx.fill();
+      ctx.fillStyle = c('#3d3d42'); ctx.fillRect(x - 10, y - 20, 20, 2); ctx.fillRect(x - 10, y - 8, 20, 2);
+      ctx.fillStyle = c('#8a5a30'); ctx.beginPath(); ctx.ellipse(x, y - 26, 10, 3, 0, 0, 7); ctx.fill();
+    };
+    const caisse = (x, y, t) => {
+      ctx.fillStyle = c('#9a7a4a'); ctx.fillRect(x - t / 2, y - t, t, t);
+      ctx.strokeStyle = c('#5e4426'); ctx.lineWidth = 1.5; ctx.strokeRect(x - t / 2, y - t, t, t);
+      ctx.beginPath(); ctx.moveTo(x - t / 2, y - t); ctx.lineTo(x + t / 2, y); ctx.stroke();
+    };
+    if (d.type === 'tonneaux') { tonneau(-12, 0); tonneau(10, 2); tonneau(-1, -24); }
+    else if (d.type === 'caisses') { caisse(-10, 0, 20); caisse(12, 2, 16); caisse(-4, -20, 16); }
+    else if (d.type === 'foin') {
+      ctx.fillStyle = c('#c9a24a'); ctx.beginPath(); ctx.roundRect(-24, -20, 48, 20, 5); ctx.fill();
+      ctx.strokeStyle = c('#9a7a30'); ctx.lineWidth = 1;
+      for (let i = -20; i < 22; i += 5) { ctx.beginPath(); ctx.moveTo(i, -19); ctx.lineTo(i + 2, -1); ctx.stroke(); }
+      ctx.fillStyle = c('#7a5530'); ctx.fillRect(-24, -12, 48, 2.5);
+    } else {
+      // charrette de foin
+      ctx.fillStyle = c('#c9a24a'); ctx.beginPath(); ctx.ellipse(2, -30, 28, 14, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = c('#7a5530'); ctx.fillRect(-28, -30, 60, 12);
+      ctx.strokeStyle = c('#5a3a1f'); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(32, -22); ctx.lineTo(58, -14); ctx.stroke();
+      for (const rx2 of [-16, 20]) {
+        ctx.fillStyle = c('#4a3018'); ctx.beginPath(); ctx.arc(rx2, -10, 11, 0, 7); ctx.fill();
+        ctx.fillStyle = c('#8a6a42'); ctx.beginPath(); ctx.arc(rx2, -10, 3, 0, 7); ctx.fill();
+        ctx.strokeStyle = c('#8a6a42'); ctx.lineWidth = 1.5;
+        for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(rx2 - Math.cos(a) * 9, -10 - Math.sin(a) * 9); ctx.lineTo(rx2 + Math.cos(a) * 9, -10 + Math.sin(a) * 9); ctx.stroke(); }
+      }
+    }
+    ctx.restore();
+  }
+
   /** Les pavés de la place, dessinés une fois (en perspective) puis réutilisés à chaque image. */
   function placePavee() {
-    if (!geo) return null;
+    if (!geo || !place) return null;
     const fc = geo.fc;
-    const rx = Math.max(geo.rx * 1.32, 240 * S), ry = Math.max(geo.ry * 1.38, 150 * S);
+    const rx = Math.max(geo.rx * 1.32, place.rx * 1.02), ry = Math.max(geo.ry * 1.38, place.ry * 1.05);
     const cle = [W, H, fc.x | 0, fc.y | 0, rx | 0, ry | 0, slots.length].join(',');
     if (cle !== paveCle) {
       paveCle = cle;
@@ -556,8 +714,9 @@ let pave = null, paveCle = '', braseros = [], etals = [];
     const pool = libres.length ? libres : houses.filter((h) => !h.fire);
     if (!pool.length) return null;
     const hx = p.home.x;
-    // de préférence les rangées de devant, mieux visibles
-    m = pool.reduce((a, b) => (Math.abs(b.x - hx) - b.sc * 300 * S < Math.abs(a.x - hx) - a.sc * 300 * S ? b : a));
+    // la plus proche de sa place (les grandes maisons de devant sont favorisées)
+    const dist = (h) => Math.hypot(h.x - hx, (h.y - p.home.y) * 1.4) - h.sc * 120 * S;
+    m = pool.reduce((a, b) => (dist(b) < dist(a) ? b : a));
     maisonJ.set(p.id, m);
     return m;
   }
@@ -852,6 +1011,7 @@ let pave = null, paveCle = '', braseros = [], etals = [];
       if (h.fire) hole(h.x, h.y - h.h, h.w * 1.6 * (0.9 + Math.sin(T * 6 + h.seed) * 0.08), 0.85 * h.fireAmt);
       else if (h.win) hole(h.x, h.y - h.h * 0.6, h.w * 0.6, 0.4);
     }
+    if (eglise) hole(eglise.x, eglise.y - 80 * S, 110 * S, 0.5);
     if (panneau) hole(panneau.x + 30 * panneau.sc, panneau.y - 62 * panneau.sc, 120 * S, 0.65);
     for (const p of players) {
       if (p.alive && p.avatar && (['lanterne', 'torche', 'bougie', 'boule'].includes(p.avatar.accessoire) || ['feufollet'].includes(p.avatar.compagnon) || p.avatar.chapeau === 'aureole')) hole(p.x, p.y - 30 * p.sc, 90 * p.sc, 0.7);
@@ -921,6 +1081,8 @@ let pave = null, paveCle = '', braseros = [], etals = [];
       ...houses.map((h) => [h.y, () => drawHouse(h)]),
       ...players.map((p) => [p.y, () => drawPlayer(p)]),
       [fc.y, drawPuits],
+      ...(eglise ? [[eglise.y, drawEglise]] : []),
+      ...decor.map((d) => [d.y, () => drawDecor(d)]),
       ...braseros.map((b) => [b.y, () => drawBrasero(b)]),
       ...etals.map((e) => [e.y, () => drawEtal(e)]),
       ...(panneau ? [[panneau.y, drawPanneau]] : []),
