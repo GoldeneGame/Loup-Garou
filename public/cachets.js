@@ -12,6 +12,14 @@ const CIRE = {
   cupidon: '#c2456e',
   petite_fille: '#d07a9a',
   voleur: '#3a3a42',
+  loup_noir: '#2a2430',
+  enfant_sauvage: '#5f7a2e',
+  fossoyeur: '#6a645e',
+  garde: '#4e5e70',
+  bouc_emissaire: '#8a7650',
+  mentaliste: '#34508e',
+  ange: '#d9c47a',
+  joueur_flute: '#2a7a6e',
   maire: '#b8902a',
 };
 
@@ -27,6 +35,51 @@ const EMBLEMES = {
     <path fill="currentColor" d="M24 94 L22 64 Q22 44 33 34 L33 14 L43 27 Q51 23 57 19 L80 5 L77 14 L63 25 L77 23 L60 34 Q54 45 57 57 Q61 76 70 94 Z" transform="translate(-6 0)"/>
     <path fill="#000" fill-opacity=".5" d="M36 33 L44 30 L40 36 Z"/>
     <path fill="currentColor" d="M10 94 h80 v4 h-80 Z"/>`,
+  loup_noir: `
+    <path fill="currentColor" d="M50 90 L36 78 L30 58 L18 16 L38 34 L50 30 L62 34 L82 16 L70 58 L64 78 Z"/>
+    <path fill="#000" fill-opacity=".55" d="M33 50 L46 56 L41 61 Z M67 50 L54 56 L59 61 Z"/>
+    <path fill="#000" fill-opacity=".55" d="M42 74 L58 74 L50 84 Z"/>
+    <path fill="currentColor" d="M44 76 L46 86 L48 76 Z M52 76 L54 86 L56 76 Z"/>
+    <path fill="currentColor" d="M50 92 q-5 6 0 9 q5 -3 0 -9 Z"/>`,
+  enfant_sauvage: `
+    <ellipse cx="50" cy="66" rx="20" ry="17" fill="currentColor"/>
+    <ellipse cx="25" cy="44" rx="8" ry="11" fill="currentColor" transform="rotate(-20 25 44)"/>
+    <ellipse cx="41" cy="30" rx="8" ry="12" fill="currentColor" transform="rotate(-6 41 30)"/>
+    <ellipse cx="59" cy="30" rx="8" ry="12" fill="currentColor" transform="rotate(6 59 30)"/>
+    <ellipse cx="75" cy="44" rx="8" ry="11" fill="currentColor" transform="rotate(20 75 44)"/>
+    <path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 92 Q30 80 50 90 Q70 100 88 86"/>
+    <path fill="currentColor" d="M22 86 q-8 -8 -2 -14 q6 6 2 14 Z M78 86 q8 -8 2 -14 q-6 6 -2 14 Z"/>`,
+  fossoyeur: `
+    <path fill="currentColor" fill-rule="evenodd" d="M44 92 V40 Q44 18 64 18 Q84 18 84 40 V92 Z M58 38 h12 v6 h-12 Z"/>
+    <path fill="#000" fill-opacity=".4" d="M61 32 h6 v24 h-6 Z M55 40 h18 v5 h-18 Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" d="M14 18 L40 70"/>
+    <path fill="currentColor" d="M36 64 L50 58 L56 80 Q50 90 40 86 Z"/>
+    <path fill="currentColor" d="M8 14 h14 v5 h-14 Z"/>
+    <path fill="currentColor" d="M4 94 Q30 82 50 94 Z"/>`,
+  garde: `
+    <path fill="currentColor" fill-rule="evenodd" d="M50 6 L86 18 Q88 62 50 94 Q12 62 14 18 Z M50 16 L78 25 Q78 58 50 84 Q22 58 22 25 Z"/>
+    <path fill="currentColor" d="M46 24 h8 v22 h16 v8 h-16 v22 h-8 v-22 h-16 v-8 h16 Z"/>`,
+  bouc_emissaire: `
+    <path fill="currentColor" d="M34 30 Q18 6 6 16 Q20 14 28 36 Z M66 30 Q82 6 94 16 Q80 14 72 36 Z"/>
+    <path fill="currentColor" d="M30 34 Q50 24 70 34 L66 62 Q62 80 50 84 Q38 80 34 62 Z"/>
+    <path fill="currentColor" d="M22 40 L32 44 L30 50 Z M78 40 L68 44 L70 50 Z"/>
+    <path fill="#000" fill-opacity=".5" d="M38 48 L46 50 L40 54 Z M62 48 L54 50 L60 54 Z M45 72 h10 l-5 5 Z"/>
+    <path fill="currentColor" d="M44 82 Q50 100 56 82 Z"/>`,
+  mentaliste: `
+    <path fill="currentColor" d="M30 92 L32 72 Q16 66 18 46 Q20 16 50 14 Q78 14 80 42 L88 58 L80 60 L80 72 Q80 78 70 78 L62 78 L62 92 Z"/>
+    <path fill="none" stroke="#000" stroke-opacity=".5" stroke-width="3" stroke-linecap="round" d="M50 46 m0 0 a3 3 0 1 1 3 3 a7 7 0 1 1 -7 -7 a11 11 0 1 1 11 11 a15 15 0 1 1 -15 -15"/>`,
+  ange: `
+    <ellipse cx="50" cy="16" rx="16" ry="5" fill="none" stroke="currentColor" stroke-width="3.5"/>
+    <circle cx="50" cy="36" r="10" fill="currentColor"/>
+    <path fill="currentColor" d="M36 92 L42 52 Q50 46 58 52 L64 92 Z"/>
+    <path fill="currentColor" d="M42 54 Q20 30 4 40 Q14 46 10 56 Q22 54 20 64 Q32 60 40 70 Z M58 54 Q80 30 96 40 Q86 46 90 56 Q78 54 80 64 Q68 60 60 70 Z"/>`,
+  joueur_flute: `
+    <path fill="currentColor" d="M14 80 L74 20 L82 28 L22 88 Z"/>
+    <circle cx="36" cy="66" r="2.6" fill="#000" fill-opacity=".55"/><circle cx="46" cy="56" r="2.6" fill="#000" fill-opacity=".55"/><circle cx="56" cy="46" r="2.6" fill="#000" fill-opacity=".55"/>
+    <path fill="currentColor" d="M60 70 v-24 l16 -5 v24 Z" opacity="0"/>
+    <path fill="none" stroke="currentColor" stroke-width="3" d="M66 62 V40 L84 34 V56"/>
+    <ellipse cx="62" cy="63" rx="5" ry="4" fill="currentColor"/><ellipse cx="80" cy="57" rx="5" ry="4" fill="currentColor"/>
+    <path fill="none" stroke="currentColor" stroke-width="3" d="M24 40 V18 L30 22"/><ellipse cx="20" cy="41" rx="5" ry="4" fill="currentColor"/>`,
   villageois: `
     <path fill="currentColor" d="M47 92 h6 V44 h-6 Z M28 40 h44 v6 H28 Z
       M28 42 V20 l3 -6 l3 6 V42 Z M47 42 V16 l3 -6 l3 6 V42 Z M66 42 V20 l3 -6 l3 6 V42 Z"/>

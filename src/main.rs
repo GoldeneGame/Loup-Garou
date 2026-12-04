@@ -124,6 +124,7 @@ fichiers! {
     "style.css" => "text/css; charset=utf-8",
     "roles.js" => "text/javascript; charset=utf-8",
     "cachets.js" => "text/javascript; charset=utf-8",
+    "objectifs.js" => "text/javascript; charset=utf-8",
     "avatar.js" => "text/javascript; charset=utf-8",
     "village.js" => "text/javascript; charset=utf-8",
     "sound.js" => "text/javascript; charset=utf-8",

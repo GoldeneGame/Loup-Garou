@@ -35,7 +35,7 @@ const AVATAR = {
   tenue: [
     ['tunique', 'Tunique'], ['gilet', 'Chemise et gilet'], ['tablier', 'Tablier'], ['haillons', 'Haillons'], ['robe', 'Robe'],
     ['manteau', 'Manteau'], ['cape', 'Cape'], ['noble', 'Pourpoint de noble'], ['bure', 'Bure de moine'],
-    ['mage', 'Robe de mage'], ['armure', 'Armure'],
+    ['mage', 'Robe de mage'], ['armure', 'Armure'], ['royale', 'Manteau royal'],
   ],
   couleurTenue: [
     ['#7a2e2a', 'Bordeaux'], ['#a8302a', 'Rouge'], ['#a8553a', 'Orange brûlé'], ['#8a6a2e', 'Ocre'], ['#b8952e', 'Moutarde'],
@@ -51,16 +51,18 @@ const AVATAR = {
     ['aucun', 'Aucun'], ['capuche', 'Capuche'], ['paille', 'Chapeau de paille'], ['bonnet', 'Bonnet'], ['beret', 'Béret'],
     ['bandana', 'Bandana'], ['fleurs', 'Couronne de fleurs'], ['plume', 'Chaperon à plume'], ['tricorne', 'Tricorne'],
     ['haut', 'Haut-de-forme'], ['toque', 'Toque de cuisinier'], ['pointu', 'Chapeau pointu'], ['couronne', 'Couronne'],
-    ['casque', 'Casque'], ['viking', 'Casque à cornes'],
+    ['casque', 'Casque'], ['viking', 'Casque à cornes'], ['laurier', 'Couronne de laurier'], ['masque_loup', 'Masque de loup'], ['aureole', 'Auréole'],
   ],
   accessoire: [
     ['aucun', 'Rien'], ['lanterne', 'Lanterne'], ['torche', 'Torche'], ['bougie', 'Bougie'], ['fourche', 'Fourche'],
     ['baton', 'Bâton'], ['hache', 'Hache'], ['epee', 'Épée'], ['arc', 'Arc'], ['panier', 'Panier'], ['bouquet', 'Bouquet'],
     ['chope', 'Chope'], ['luth', 'Luth'], ['sac', 'Bourse'], ['livre', 'Grimoire'], ['baguette', 'Baguette magique'], ['crane', 'Crâne'],
+    ['boule', 'Boule de cristal'], ['faux', 'Faux de la Mort'],
   ],
   compagnon: [
     ['aucun', 'Aucun'], ['chat', 'Chat noir'], ['chien', 'Chien'], ['poule', 'Poule'], ['crapaud', 'Crapaud'],
-    ['corbeau', 'Corbeau (épaule)'], ['chouette', 'Chouette (épaule)'],
+    ['corbeau', 'Corbeau (épaule)'], ['chouette', 'Chouette (épaule)'], ['colombe', 'Colombe (épaule)'],
+    ['louveteau', 'Louveteau'], ['feufollet', 'Feu follet'],
   ],
 };
 
@@ -78,7 +80,8 @@ const AVATAR_DEFAUT = {
 };
 
 function avatarAleatoire() {
-  const pick = (k) => { const a = AVATAR[k]; return a[Math.floor(Math.random() * a.length)][0]; };
+  const libre = (k, v) => typeof skinDebloque !== 'function' || skinDebloque(k, v);
+  const pick = (k) => { const a = AVATAR[k].filter(([v]) => libre(k, v)); return a[Math.floor(Math.random() * a.length)][0]; };
   const parfois = (k, p, rien) => (Math.random() < p ? pick(k) : rien);
   const av = {};
   for (const k of Object.keys(AVATAR)) av[k] = pick(k);
@@ -128,9 +131,9 @@ function drawAvatar(ctx, av, o = {}) {
   const by = -38 - souffle * 0.5; // haut du corps
 
   // --- dans le dos : cape, capuche, cheveux longs
-  if (a.tenue === 'cape' || a.chapeau === 'capuche' || a.tenue === 'mage') {
+  if (a.tenue === 'cape' || a.chapeau === 'capuche' || a.tenue === 'mage' || a.tenue === 'royale') {
     const w = Math.sin(t * 2.6 + seed) * 2.5;
-    ctx.fillStyle = a.tenue === 'cape' || a.tenue === 'mage' ? tenueSombre : shade(tenue, -0.45);
+    ctx.fillStyle = a.tenue === 'cape' || a.tenue === 'mage' || a.tenue === 'royale' ? tenueSombre : shade(tenue, -0.45);
     ctx.beginPath();
     ctx.moveTo(-11, -38); ctx.quadraticCurveTo(-19 - w, -18, -17 - w, -3);
     ctx.quadraticCurveTo(0, 1 + w * 0.3, 17 + w * 0.6, -3);
@@ -210,10 +213,10 @@ function drawAvatar(ctx, av, o = {}) {
   drawBarbe(ctx, a.barbe, hy, cheveux, o.parle ? Math.abs(Math.sin(t * 17)) : 0, t, seed);
   if (a.chapeau !== 'capuche') drawCheveux(ctx, a.cheveux, hy, cheveux, t, seed);
   drawChapeau(ctx, a.chapeau, hy, tenue, t, seed);
-  if (a.compagnon === 'corbeau' || a.compagnon === 'chouette') drawEpaule(ctx, a.compagnon, by, t, seed);
+  if (['corbeau', 'chouette', 'colombe'].includes(a.compagnon)) drawEpaule(ctx, a.compagnon, by, t, seed);
   ctx.restore();
 
-  if (a.compagnon !== 'aucun' && a.compagnon !== 'corbeau' && a.compagnon !== 'chouette') drawCompagnon(ctx, a.compagnon, t, seed);
+  if (!['aucun', 'corbeau', 'chouette', 'colombe'].includes(a.compagnon)) drawCompagnon(ctx, a.compagnon, t, seed);
 }
 
 // ------------------------------------------------------------------ corps
@@ -282,6 +285,14 @@ function drawCorps(ctx, a, by, t, seed, tenue, tenueSombre, chemise) {
       ctx.strokeStyle = '#d9c79a'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(-11, -20); ctx.lineTo(11, -20); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(3, -20); ctx.quadraticCurveTo(4 + Math.sin(t * 2 + seed), -14, 3, -9); ctx.stroke();
+      break;
+    case 'royale':
+      ctx.fillStyle = '#f4f0e6';
+      ctx.beginPath(); ctx.ellipse(0, by + 2, 13, 5, 0, 0, 7); ctx.fill();
+      ctx.fillRect(-2.5, by + 2, 5, 34);
+      ctx.fillStyle = '#1a1210';
+      for (const [x, y] of [[-8, 1], [-3, 4], [3, 4], [8, 1], [0, 12], [0, 22], [0, 30]]) { ctx.fillRect(x - 0.6, by + y, 1.2, 2.2); }
+      ctx.fillStyle = '#e3bd3a'; ctx.fillRect(-12, -16, 24, 2);
       break;
     case 'mage':
       ctx.fillStyle = '#e8c860';
@@ -595,6 +606,41 @@ function drawChapeau(ctx, h, hy, tenue, t, seed) {
       ctx.fillStyle = '#7d838a'; ctx.fillRect(-15, hy - 6, 30, 3.5); ctx.fillRect(-1.3, hy - 6, 2.6, 9);
       ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(-5, hy - 12, 3, 2, -0.5, 0, 7); ctx.fill();
       return;
+    case 'laurier':
+      for (const s2 of [-1, 1]) {
+        for (let i = 0; i < 6; i++) {
+          const ang = Math.PI * (s2 < 0 ? 0.95 + i * 0.09 : 0.05 - i * 0.09);
+          const x = Math.cos(ang) * 12.5, y = hy - 4 - Math.abs(Math.sin(ang)) * 9;
+          ctx.fillStyle = i % 2 ? '#5f8a35' : '#7aa848';
+          ctx.beginPath(); ctx.ellipse(x, y, 3.6, 1.6, ang + s2 * 1.2, 0, 7); ctx.fill();
+        }
+      }
+      ctx.fillStyle = '#e3bd3a'; ctx.beginPath(); ctx.arc(0, hy - 13, 1.4, 0, 7); ctx.fill();
+      return;
+    case 'aureole': {
+      const f = Math.sin(t * 2 + seed) * 1.5;
+      const g = ctx.createRadialGradient(0, hy - 20 + f, 2, 0, hy - 20 + f, 20);
+      g.addColorStop(0, 'rgba(255,240,170,0.5)'); g.addColorStop(1, 'rgba(255,230,140,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, hy - 20 + f, 20, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#f4d35e'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(0, hy - 20 + f, 10, 3.2, 0, 0, 7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,220,0.8)'; ctx.lineWidth = 0.8; ctx.stroke();
+      return;
+    }
+    case 'masque_loup': {
+      ctx.fillStyle = '#6e7480';
+      for (const s2 of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s2 * 5, hy - 10); ctx.lineTo(s2 * 13, hy - 26); ctx.lineTo(s2 * 14, hy - 7); ctx.fill(); }
+      ctx.beginPath(); ctx.moveTo(-14, hy - 6); ctx.quadraticCurveTo(-14, hy - 16, 0, hy - 16); ctx.quadraticCurveTo(14, hy - 16, 14, hy - 6);
+      ctx.lineTo(13, hy + 3); ctx.lineTo(4, hy + 2); ctx.lineTo(0, hy + 7); ctx.lineTo(-4, hy + 2); ctx.lineTo(-13, hy + 3); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#3a1e22';
+      for (const s2 of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s2 * 7, hy - 13); ctx.lineTo(s2 * 12, hy - 22); ctx.lineTo(s2 * 12, hy - 11); ctx.fill(); }
+      ctx.fillStyle = '#c9c2b4'; ctx.beginPath(); ctx.ellipse(0, hy + 2, 5, 4, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#141016'; ctx.beginPath(); ctx.ellipse(0, hy + 4.5, 2.4, 1.6, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffb020';
+      ctx.beginPath(); ctx.moveTo(-9, hy - 2); ctx.lineTo(-3, hy); ctx.lineTo(-8, hy + 1); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(9, hy - 2); ctx.lineTo(3, hy); ctx.lineTo(8, hy + 1); ctx.fill();
+      return;
+    }
     case 'viking':
       ctx.fillStyle = '#efe6cc';
       for (const s of [-1, 1]) {
@@ -744,6 +790,23 @@ function drawAccessoire(ctx, acc, m, t, seed) {
       ctx.fillStyle = 'rgba(255,250,200,0.9)'; etoile(ctx, x + 6, y - 15.5, 1.6 + Math.sin(t * 6 + seed) * 0.4);
       return;
     }
+    case 'boule': {
+      ctx.fillStyle = '#5a3a1e'; ctx.beginPath(); ctx.moveTo(x - 5, y + 4); ctx.lineTo(x + 5, y + 4); ctx.lineTo(x + 3, y); ctx.lineTo(x - 3, y); ctx.fill();
+      const g = ctx.createRadialGradient(x - 2, y - 9, 1, x, y - 6, 8);
+      g.addColorStop(0, '#eaf4ff'); g.addColorStop(0.5, `rgba(140,120,230,${0.75 + Math.sin(t * 2 + seed) * 0.2})`); g.addColorStop(1, '#3a2a7a');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 6, 7, 0, 7); ctx.fill();
+      ctx.fillStyle = `rgba(255,255,255,${0.4 + Math.sin(t * 3 + seed) * 0.3})`;
+      ctx.beginPath(); ctx.arc(x + Math.sin(t * 1.5) * 2.5, y - 6 + Math.cos(t * 1.5) * 2, 1.4, 0, 7); ctx.fill();
+      return;
+    }
+    case 'faux':
+      ctx.strokeStyle = '#3a2a1e'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(x - 1, y + 20); ctx.lineTo(x + 3, y - 38); ctx.stroke();
+      ctx.fillStyle = '#c9ced4';
+      ctx.beginPath(); ctx.moveTo(x + 3, y - 38); ctx.quadraticCurveTo(x - 14, y - 46, x - 26, y - 30); ctx.quadraticCurveTo(x - 12, y - 38, x + 3, y - 33); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.7;
+      ctx.beginPath(); ctx.moveTo(x - 24, y - 31); ctx.quadraticCurveTo(x - 12, y - 41, x + 2, y - 37); ctx.stroke();
+      return;
     case 'crane':
       ctx.fillStyle = '#ece6d2';
       ctx.beginPath(); ctx.arc(x, y - 5, 6, 0, 7); ctx.fill();
@@ -772,7 +835,18 @@ function drawEpaule(ctx, kind, by, t, seed) {
   const x = -11, y = by - 1;
   const tilt = Math.sin(t * 0.8 + seed * 2) > 0.6 ? 0.35 : 0;
   ctx.save(); ctx.translate(x, y);
-  if (kind === 'corbeau') {
+  if (kind === 'colombe') {
+    const bat = Math.sin(t * 0.6 + seed) > 0.9 ? Math.sin(t * 28) * 3 : 0;
+    ctx.fillStyle = '#f4f2ee';
+    ctx.beginPath(); ctx.moveTo(4, -3); ctx.lineTo(10, 1); ctx.lineTo(9, -4); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -4, 5, 3.6, 0.2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#dedad2'; ctx.beginPath(); ctx.ellipse(2, -6 - bat * 0.5, 4.5, 2.2 + Math.abs(bat) * 0.4, -0.3, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(-3.5, -8.5); ctx.rotate(tilt);
+    ctx.fillStyle = '#f4f2ee'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e8a030'; ctx.beginPath(); ctx.moveTo(-2.6, -0.3); ctx.lineTo(-5.2, 0.6); ctx.lineTo(-2.6, 1.2); ctx.fill();
+    ctx.fillStyle = '#1a1210'; ctx.beginPath(); ctx.arc(-1, -0.6, 0.7, 0, 7); ctx.fill();
+    ctx.restore();
+  } else if (kind === 'corbeau') {
     const bat = Math.sin(t * 0.5 + seed) > 0.93 ? Math.sin(t * 30) * 4 : 0;
     ctx.fillStyle = '#17141c';
     ctx.beginPath(); ctx.moveTo(4, -2); ctx.lineTo(10, 4); ctx.lineTo(7, 0); ctx.fill(); // queue
@@ -848,6 +922,28 @@ function drawCompagnon(ctx, kind, t, seed) {
       ctx.fillStyle = '#e8a030'; ctx.beginPath(); ctx.moveTo(-4, -2.5); ctx.lineTo(-6.5, -1.5); ctx.lineTo(-4, -0.8); ctx.fill();
       ctx.fillStyle = '#1a1210'; ctx.beginPath(); ctx.arc(-2, -2.6, 0.7, 0, 7); ctx.fill();
       ctx.restore();
+      break;
+    }
+    case 'louveteau': {
+      const q = Math.sin(t * 6 + seed) * 0.5;
+      ctx.strokeStyle = '#6e7480'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(5, -4); ctx.quadraticCurveTo(10, -6, 11, -10 + q * 3); ctx.stroke(); ctx.lineCap = 'butt';
+      ctx.fillStyle = '#7d8290';
+      ctx.beginPath(); ctx.ellipse(0, -5, 6, 5, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(-3, -12, 4.6, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-7, -14); ctx.lineTo(-7, -20); ctx.lineTo(-4, -16); ctx.moveTo(0, -15); ctx.lineTo(1, -21); ctx.lineTo(-2, -16); ctx.fill();
+      ctx.fillStyle = '#c9c2b4'; ctx.beginPath(); ctx.ellipse(-6.5, -10.5, 2.8, 2, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#141016'; ctx.beginPath(); ctx.arc(-8.8, -10.8, 1, 0, 7); ctx.fill();
+      yeux(-4.8, -13, '#f0c020', 0.9); yeux(-1.2, -13, '#f0c020', 0.9);
+      if (Math.sin(t * 0.4 + seed) > 0.85) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.font = '6px serif'; ctx.fillText('ahouu', -14, -24); }
+      break;
+    }
+    case 'feufollet': {
+      const fy = -26 + Math.sin(t * 2 + seed) * 4, fx = Math.cos(t * 1.3 + seed) * 4;
+      const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, 14);
+      g.addColorStop(0, 'rgba(160,230,255,0.9)'); g.addColorStop(0.4, 'rgba(80,170,255,0.45)'); g.addColorStop(1, 'rgba(40,100,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy, 14, 0, 7); ctx.fill();
+      ctx.fillStyle = '#eaffff'; ctx.beginPath(); ctx.moveTo(fx - 3, fy + 2); ctx.quadraticCurveTo(fx - 3, fy - 4, fx + Math.sin(t * 9) * 1.5, fy - 8); ctx.quadraticCurveTo(fx + 3, fy - 4, fx + 3, fy + 2); ctx.quadraticCurveTo(fx, fy + 5, fx - 3, fy + 2); ctx.fill();
       break;
     }
     case 'crapaud': {

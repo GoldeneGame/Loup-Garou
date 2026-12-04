@@ -41,13 +41,53 @@ const ROLES = {
     desc: "Il se réveille avec la meute et chasse avec elle, mais il joue pour lui seul : une nuit sur deux, il peut égorger l'un des loups. Les autres loups le prennent pour l'un des leurs.",
     but: 'Être le dernier survivant du village.',
   },
+  loup_noir: {
+    nom: 'Loup Noir', emoji: '🖤', camp: 'loups', couleur: '#3a2f45',
+    desc: "Le père de la meute. Il chasse avec les loups ; une seule fois dans la partie, il peut infecter leur victime au lieu de la tuer : elle survit… et devient secrètement un Loup-Garou.",
+    but: 'Dévorer tous les villageois.',
+  },
+  enfant_sauvage: {
+    nom: 'Enfant Sauvage', emoji: '🌿', camp: 'village', couleur: '#6b8a3a',
+    desc: "La première nuit, il choisit un modèle parmi les joueurs. Tant que son modèle est en vie, il est du côté du village ; si son modèle meurt, il devient un Loup-Garou et rejoint la meute.",
+    but: 'Aider le village… tant que son modèle vit.',
+  },
+  fossoyeur: {
+    nom: 'Fossoyeur', emoji: '⚰️', camp: 'village', couleur: '#77706a',
+    desc: "Quand il meurt, il creuse une dernière tombe : il désigne un joueur, et le village apprend qu'entre ce joueur et un autre tiré au sort, l'un est un loup et l'autre non.",
+    but: 'Démasquer les loups, même depuis la tombe.',
+  },
+  garde: {
+    nom: 'Garde', emoji: '🛡️', camp: 'village', couleur: '#5a6b7c',
+    desc: "Chaque nuit, avant les loups, il veille sur un joueur (lui-même compris) : celui-ci ne peut pas être dévoré cette nuit-là. Jamais deux nuits de suite la même personne.",
+    but: 'Protéger le village des crocs des loups.',
+  },
+  bouc_emissaire: {
+    nom: 'Bouc Émissaire', emoji: '🐐', camp: 'village', couleur: '#8a7a5a',
+    desc: "En cas d'égalité au vote du village, c'est lui qui est exécuté, à la place des ex-aequo (et avant même que le Maire ne tranche).",
+    but: 'Aider le village… quitte à payer pour les autres.',
+  },
+  mentaliste: {
+    nom: 'Mentaliste', emoji: '🧠', camp: 'village', couleur: '#3a5a9a',
+    desc: "Pendant le vote, il sent si le joueur en tête des votes est du camp du village ou non, et peut ainsi faire basculer le vote.",
+    but: 'Éviter que le village exécute un innocent.',
+  },
+  ange: {
+    nom: 'Ange', emoji: '😇', camp: 'solitaire', couleur: '#e6d79a',
+    desc: "Il veut quitter ce monde au plus vite : s'il est exécuté au premier vote du village, il gagne seul la partie. Sinon, il devient un simple villageois.",
+    but: 'Se faire exécuter au premier vote.',
+  },
+  joueur_flute: {
+    nom: 'Joueur de Flûte', emoji: '🪈', camp: 'solitaire', couleur: '#2a7a6e',
+    desc: "Chaque nuit, il charme deux joueurs avec sa mélodie. Les charmés se reconnaissent entre eux. Il gagne seul dès que tous les survivants sont sous son charme.",
+    but: 'Charmer tous les survivants.',
+  },
   voleur: {
     nom: 'Voleur', emoji: '🃏', camp: 'village', couleur: '#7f8c8d',
     desc: "Deux cartes de plus sont mises au centre. La première nuit, il peut échanger sa carte avec l'une d'elles. Si ce sont deux loups, il doit en prendre un.",
     but: 'Celui de la carte qu\'il garde.',
   },
 };
-const ORDRE_ROLES = ['loup_garou', 'loup_blanc', 'villageois', 'voyante', 'sorciere', 'chasseur', 'cupidon', 'petite_fille', 'voleur'];
+const ORDRE_ROLES = ['loup_garou', 'loup_noir', 'loup_blanc', 'villageois', 'voyante', 'sorciere', 'chasseur', 'cupidon', 'petite_fille', 'garde', 'enfant_sauvage', 'fossoyeur', 'bouc_emissaire', 'mentaliste', 'ange', 'joueur_flute', 'voleur'];
 
 const PHASES = {
   lobby: { titre: 'Autour du feu', texte: "Les villageois se rassemblent. L'hôte prépare la partie.", nuit: true },
@@ -57,6 +97,11 @@ const PHASES = {
   amoureux: { titre: 'Nuit — les Amoureux', texte: 'Les amoureux se réveillent et se reconnaissent…', nuit: true },
   voyante: { titre: 'Nuit — la Voyante', texte: "La Voyante se réveille et sonde l'âme d'un villageois.", nuit: true },
   loups: { titre: 'Nuit — les Loups-Garous', texte: 'Les Loups-Garous se réveillent et choisissent leur victime…', nuit: true },
+  enfant_sauvage: { titre: "Nuit — l'Enfant Sauvage", texte: "L'Enfant Sauvage se réveille et choisit son modèle.", nuit: true },
+  loup_noir: { titre: 'Nuit — le Loup Noir', texte: 'Le Loup Noir se réveille… mordra-t-il sans tuer ?', nuit: true },
+  fossoyeur: { titre: 'Le Fossoyeur', texte: 'Le Fossoyeur, dans un dernier souffle, creuse une ultime tombe…', nuit: false },
+  garde: { titre: 'Nuit — le Garde', texte: 'Le Garde se réveille et veille sur un villageois.', nuit: true },
+  joueur_flute: { titre: 'Nuit — le Joueur de Flûte', texte: 'Une mélodie envoûtante s\'élève dans la nuit…', nuit: true },
   loup_blanc: { titre: 'Nuit — le Loup Blanc', texte: 'Le Loup Blanc se réveille… et regarde sa meute avec appétit.', nuit: true },
   sorciere: { titre: 'Nuit — la Sorcière', texte: 'La Sorcière se réveille et prépare ses potions.', nuit: true },
   aube: { titre: "L'aube", texte: 'Le jour se lève sur Cendreval…', nuit: false },
@@ -72,4 +117,4 @@ const PHASES = {
 
 const CAMPS = { loups: 'Camp des loups', village: 'Camp du village', solitaire: 'Seul contre tous' };
 /** Se réveille avec la meute (le Loup Blanc aussi). */
-const estLoup = (role) => role === 'loup_garou' || role === 'loup_blanc';
+const estLoup = (role) => role === 'loup_garou' || role === 'loup_blanc' || role === 'loup_noir';

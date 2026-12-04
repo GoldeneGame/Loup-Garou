@@ -293,3 +293,18 @@ h3 { color: var(--or); font-size: 15px; margin-top: 14px; text-transform: upperc
   .creation-corps { flex-direction: column; align-items: center; }
   #options { grid-template-columns: 1fr; }
 }
+
+/* objectifs */
+.objectifs-boite { max-width: min(760px, 95vw); max-height: 88vh; overflow: auto; }
+#objectifsListe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.objectif { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--bord); border-radius: 10px; background: rgba(0,0,0,.25); }
+.objectif.fait { border-color: var(--or); box-shadow: 0 0 12px rgba(232,180,80,.25); }
+.objectif canvas { flex: none; width: 56px; height: 64px; }
+.obj-texte { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.obj-texte small { color: var(--pale); }
+.obj-barre { height: 7px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; }
+.obj-barre span { display: block; height: 100%; background: linear-gradient(90deg, #b8261b, #e8742a, #ffd24a); }
+.obj-bilan { grid-column: 1 / -1; color: var(--or); margin: 4px 0; }
+.obj-nouveau { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(232,180,80,.15); border: 1px solid var(--or); animation: obj-pop .6s cubic-bezier(.3,1.6,.5,1); }
+@keyframes obj-pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 640px) { #objectifsListe { grid-template-columns: 1fr; } }

@@ -12,6 +12,7 @@ const chat = [];
 let onglet = 'village';
 const nonLus = {};
 let prevPhase = null, prevEpoch = null, prevMorts = new Set();
+let partie = null;
 let choixCupidon = [], choixSorciere = { save: false, kill: null, mode: false };
 let carteCachee = localStorage.getItem('lg-carte-cachee') === '1';
 
@@ -70,7 +71,7 @@ function etat(st) {
   Village.setBurning(S.players.filter((p) => morts.has(p.id) && !estLoup(p.role)).length);
   prevMorts = morts;
 
-  if (!S.action || S.action.kind !== 'cupidon') choixCupidon = [];
+  if (!S.action || !['cupidon', 'flute'].includes(S.action.kind)) choixCupidon = [];
   if (!S.action || S.action.kind !== 'sorciere') choixSorciere = { save: false, kill: null, mode: false };
 
   rendreTout();
@@ -83,7 +84,7 @@ function quandPhaseChange(avant, apres) {
   if (apres === 'aube') Sound.cloche();
   if (apres === 'voyante' || apres === 'amoureux') Sound.mystere();
   if (apres === 'vote') Sound.coeur();
-  if (apres === 'distribution') montrerCarte();
+  if (apres === 'distribution') { montrerCarte(); partie = { roleInitial: moi()?.role, comptee: false }; }
   if (apres === 'fin') { const moi = S.winners?.ids?.includes(meId); Sound.victoire(moi); montrerFin(); }
   if (apres === 'lobby') $('#fin').classList.add('hidden');
   if (apres === 'distribution' || apres === 'lobby') { onglet = 'village'; }
@@ -117,6 +118,7 @@ function rendreBandeau() {
   if (S.phase === 'aube') titre = `Jour ${S.day} — l'aube`;
   if (['debat', 'vote'].includes(S.phase)) titre = `Jour ${S.day} — ${ph.titre.toLowerCase()}`;
   if (S.phase === 'loups') titre = `Nuit ${S.night} — les Loups-Garous`;
+  if (S.phase === 'fossoyeur' && S.actor) texte = `${nomDe(S.actor)}, le Fossoyeur, creuse une dernière tombe…`;
   if (S.phase === 'chasseur' && S.actor) texte = `${nomDe(S.actor)}, le Chasseur, bande son arc une dernière fois…`;
   if (S.phase === 'succession' && S.actor) texte = `${nomDe(S.actor)}, le Maire, désigne son successeur.`;
   if (S.phase === 'departage' && S.captain) texte = `Égalité ! ${nomDe(S.captain)}, le Maire, a le dernier mot.`;
@@ -489,6 +491,7 @@ function puces(ids, onPick, choisis = []) {
 
 let cibleClic = null;
 Village.onPick((id) => { Sound.clic(); if (cibleClic) cibleClic(id); });
+Village.onMove((d) => envoyer({ type: 'aller', x: d.x, y: d.y, siege: d.siege }));
 
 function rendreAction() {
   const box = $('#action');
@@ -514,7 +517,7 @@ function rendreAction() {
       titre = '💤 Tu dors…';
       info = S.phase === 'voyante' && m.role === 'voyante' ? 'Ta vision est faite. Regarde ton carnet.' : 'Ferme les yeux et attends le lever du jour.';
     } else if (S.phase === 'aube') { titre = '☀ Le village se réveille'; info = 'Découvrez qui n\'a pas survécu à la nuit.'; }
-    else if (S.phase === 'chasseur' || S.phase === 'succession') { titre = PHASES[S.phase].texte; }
+    else if (['chasseur', 'succession', 'fossoyeur'].includes(S.phase)) { titre = PHASES[S.phase].texte; }
     else if (S.phase === 'verdict') { titre = '⚖ Le verdict est tombé'; }
     else { box.classList.add('hidden'); return; }
   } else {
@@ -543,6 +546,23 @@ function rendreAction() {
       const b = el('button', 'principal', '💘 Unir ces deux cœurs'); b.disabled = choixCupidon.length !== 2;
       b.onclick = () => envoyer({ type: 'cupidon', a: choixCupidon[0], b: choixCupidon[1] });
       const bx = el('div', 'boutons'); bx.append(b); contenu.push(bx);
+    } else if (k === 'flute') {
+      titre = '🎶 Charme deux joueurs';
+      info = choixCupidon.length ? `Choisis : ${choixCupidon.map((i) => esc(nomDe(i))).join(' 🎶 ')}` : `Clique sur ${a.nb} joueur${a.nb > 1 ? 's' : ''} pas encore charmé${a.nb > 1 ? 's' : ''}.`;
+      const pick = (id) => {
+        choixCupidon = choixCupidon.includes(id) ? choixCupidon.filter((x) => x !== id) : [...choixCupidon, id].slice(-a.nb);
+        rendreAction(); rendreScene();
+      };
+      cibleClic = pick;
+      contenu.push(puces(a.targets, pick, choixCupidon));
+      const b = el('button', 'principal', '🎶 Jouer de la flûte'); b.disabled = choixCupidon.length !== a.nb;
+      b.onclick = () => envoyer({ type: 'flute', a: choixCupidon[0], b: choixCupidon[1] });
+      const bx = el('div', 'boutons'); bx.append(b); contenu.push(bx);
+    } else if (k === 'garde') {
+      titre = '🛡 Sur qui veiller cette nuit ?';
+      info = 'Celui que tu protèges ne peut pas être dévoré cette nuit (jamais deux nuits de suite le même).';
+      cibleClic = (id) => envoyer({ type: 'garde', target: id });
+      contenu.push(puces(a.targets, cibleClic));
     } else if (k === 'voyante') {
       titre = '🔮 Sonde l\'âme d\'un villageois';
       if (a.done) { info = (m.notes.slice(-1)[0]) || ''; }
@@ -601,6 +621,25 @@ function rendreAction() {
       const v = el('button', 'principal', choixSorciere.save || choixSorciere.kill ? '✔ Valider' : '😴 Ne rien faire et dormir');
       v.onclick = () => envoyer({ type: 'sorciere', save: choixSorciere.save, kill: choixSorciere.kill });
       const bx2 = el('div', 'boutons'); bx2.append(v); contenu.push(bx2);
+    } else if (k === 'fossoyeur') {
+      titre = '⚰ Creuse une dernière tombe';
+      info = "Désigne un joueur : le village saura qu'entre lui et un autre joueur tiré au sort, l'un est un loup et l'autre non.";
+      cibleClic = (id) => envoyer({ type: 'fossoyeur', target: id });
+      contenu.push(puces(a.targets, cibleClic));
+    } else if (k === 'enfant_sauvage') {
+      titre = '🌿 Choisis ton modèle';
+      info = "Si ton modèle meurt, tu deviendras un Loup-Garou.";
+      cibleClic = (id) => envoyer({ type: 'modele', target: id });
+      contenu.push(puces(a.targets, cibleClic));
+    } else if (k === 'loup_noir') {
+      box.classList.add('loups');
+      titre = '🖤 Mordre sans tuer ?';
+      info = `La meute a choisi <b>${esc(nomDe(a.victim))}</b>. Tu peux l'infecter (une seule fois dans la partie) : il survivra et deviendra un Loup-Garou.`;
+      const oui = el('button', 'principal', '🖤 Infecter');
+      oui.onclick = () => envoyer({ type: 'loup_noir', infect: true });
+      const non = el('button', '', '🩸 Le laisser mourir');
+      non.onclick = () => envoyer({ type: 'loup_noir', infect: false });
+      const bx = el('div', 'boutons'); bx.append(oui, non); contenu.push(bx);
     } else if (k === 'chasseur') {
       titre = '🏹 Tu meurs… emporte quelqu\'un avec toi !';
       info = 'Clique sur le joueur à abattre.';
@@ -621,15 +660,21 @@ function rendreAction() {
       titre = k === 'election' ? '🎖 Vote pour le Maire' : '⚖ Qui exécuter ?';
       const nb = S.votes.length, vivants = S.players.filter((p) => p.alive && !p.spectator).length;
       info = `${nb}/${vivants} votes. ` + (a.mine ? `Tu votes contre <b>${esc(nomDe(a.mine))}</b>.` : 'Clique sur un villageois.')
-        + (k === 'vote' && S.captain === meId ? ' Ta voix de Maire compte double.' : '');
+        + (k === 'vote' && S.captain === meId ? ' Ta voix de Maire compte double.' : '')
+        + (a.indice ? `<br>🧠 Ton intuition : <b>${esc(nomDe(a.indice.cible))}</b>, en tête des votes, ${a.indice.village ? '<b style="color:#7fd18a">est du camp du village</b>' : '<b style="color:#ff8a7a">n\'est pas du camp du village</b>'}.` : '');
       cibleClic = (id) => envoyer({ type: 'vote', target: id === a.mine ? null : id });
       contenu.push(puces(a.targets, cibleClic, a.mine ? [a.mine] : []));
     } else if (k === 'debat') {
       titre = '🗣 Débattez !';
       const prets = S.players.filter((p) => p.ready).length, vivants = S.players.filter((p) => p.alive && !p.spectator).length;
-      info = `Accusez, défendez-vous, mentez… Le vote commence quand tout le monde est prêt (${prets}/${vivants}).`;
-      const b = el('button', a.ready ? 'actif' : 'principal', a.ready ? '✋ Finalement, je veux encore parler' : '✅ Je suis prêt·e à voter');
-      b.onclick = () => envoyer({ type: 'pret', on: !a.ready });
+      info = `Promène-toi dans le village (clique sur le sol), accuse, défends-toi… Le vote commence dès que tout le monde est assis sur un rondin autour du feu (${prets}/${vivants}).`;
+      const r = Village.monRondin();
+      const b = el('button', a.ready ? 'actif' : 'principal', a.ready ? '🚶 Me lever et me promener' : "🪵 M'asseoir sur mon rondin");
+      b.disabled = !a.ready && r && !r.libre;
+      b.onclick = () => {
+        if (a.ready) { const m = S.players.find((p) => p.id === meId); envoyer({ type: 'aller', x: (m?.pos?.[0] ?? r.x) * 0.8, y: (m?.pos?.[1] ?? r.y) * 0.8, siege: null }); }
+        else if (r) envoyer({ type: 'aller', x: r.x, y: r.y, siege: r.siege });
+      };
       const bx = el('div', 'boutons'); bx.append(b); contenu.push(bx);
     }
   }
@@ -651,6 +696,8 @@ function rendreScene() {
   }));
   Village.setPlayers(liste, meId);
   Village.setNight(PHASES[S.phase]?.nuit ?? true);
+  Village.setPhase(S.phase);
+  Village.setMovable(S.phase === 'debat' && !!m && m.alive && !m.spectator);
   const moods = { loups: 'loups', voyante: 'voyante', sorciere: 'sorciere', amoureux: 'amoureux', cupidon: 'cupidon' };
   Village.setMood(moods[S.phase] || 'normal');
 
@@ -660,7 +707,7 @@ function rendreScene() {
   if (a && cibleClic) {
     if (a.kind === 'sorciere') { if (choixSorciere.mode) cibles = a.targets; if (choixSorciere.kill) choisis = [choixSorciere.kill]; }
     else cibles = a.targets || [];
-    if (a.kind === 'cupidon') choisis = choixCupidon;
+    if (a.kind === 'cupidon' || a.kind === 'flute') choisis = choixCupidon;
     if (a.mine) choisis = [a.mine];
     if (a.kind === 'loups') { const mien = a.votes.find(([w]) => w === meId)?.[1]; if (mien) choisis = [mien]; }
   }
@@ -698,6 +745,8 @@ function montrerFin() {
   const titres = {
     village: ['🏆 Victoire du village !', 'Les loups ont été démasqués. Cendreval peut enfin dormir en paix.'],
     loups: ['🐺 Victoire des Loups-Garous !', 'La meute a dévoré tout le village…'],
+    ange: ['😇 Victoire de l\'Ange !', 'Exécuté au premier vote, il rejoint le ciel en riant de vous tous.'],
+    flute: ['🎶 Victoire du Joueur de Flûte !', 'Tout le village danse au son de sa flûte, envoûté pour toujours.'],
     loup_blanc: ['🤍 Victoire du Loup Blanc !', 'Il a trahi sa meute et dévoré tout le monde : seul survivant, il hurle à la lune.'],
     amoureux: ['💘 Victoire des amoureux !', 'Contre vents et marées, leur amour a triomphé.'],
     personne: ['🕯 Personne ne survit…', 'Le village n\'est plus que cendres.'],
@@ -713,6 +762,15 @@ function montrerFin() {
       `<span style="font-size:22px">${r.emoji}</span><span><b>${esc(p.name)}</b>${p.lover ? ' 💘' : ''}<br><small>${r.nom}${p.alive ? '' : ' ✝'}</small></span>`));
   }
   box.append(grille);
+  // objectifs : la partie compte pour la progression du joueur
+  const m = moi();
+  if (partie && !partie.comptee && m && !m.spectator && m.role) {
+    partie.comptee = true;
+    const nouveaux = enregistrerPartie({ roleInitial: partie.roleInitial, role: m.role, alive: m.alive, lover: m.lover, gagne, camp: w.camp });
+    for (const o of nouveaux) {
+      box.append(el('div', 'obj-nouveau', `🏆 Objectif accompli : <b>${esc(o.titre)}</b> — tu débloques <b>${esc(nomSkin(o.skin))}</b> !`));
+    }
+  }
   const bx = el('div', 'boutons'); bx.style.cssText = 'display:flex;gap:8px;justify-content:center';
   const f = el('button', '', 'Fermer'); f.onclick = () => $('#fin').classList.add('hidden'); bx.append(f);
   if (moi()?.host) { const b = el('button', 'principal', '🔄 Nouvelle partie'); b.onclick = () => envoyer({ type: 'lobby' }); bx.append(b); }
@@ -749,17 +807,23 @@ function rendreOptions() {
       for (const [val, lab] of liste) {
         const o = el('option', '', esc(lab)); o.value = val;
         if (couleur) { o.style.background = val; o.style.color = clair(val) ? '#1b120c' : '#f4e6c8'; }
+        if (!skinDebloque(k, val)) { o.disabled = true; o.textContent = '🔒 ' + lab; o.title = objectifDuSkin(k, val).desc; }
         sel.append(o);
       }
       sel.value = profil.avatar[k];
-      if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+      if (sel.selectedIndex < 0 || sel.options[sel.selectedIndex].disabled) { sel.selectedIndex = 0; profil.avatar[k] = sel.value; }
       const pastille = el('span', 'opt-pastille');
       const maj = () => { profil.avatar[k] = sel.value; if (couleur) pastille.style.background = sel.value; };
       sel.onchange = maj;
       const fleche = (d) => {
         const b = el('button', 'opt-fleche', d < 0 ? '◀' : '▶'); b.type = 'button';
         b.title = d < 0 ? 'Précédent' : 'Suivant';
-        b.onclick = (e) => { e.preventDefault(); sel.selectedIndex = (sel.selectedIndex + d + liste.length) % liste.length; maj(); };
+        b.onclick = (e) => {
+          e.preventDefault();
+          let i = sel.selectedIndex;
+          do { i = (i + d + liste.length) % liste.length; } while (sel.options[i].disabled && i !== sel.selectedIndex);
+          sel.selectedIndex = i; maj();
+        };
         return b;
       };
       if (couleur) { pastille.style.background = sel.value; ligne.append(pastille); }
@@ -788,6 +852,8 @@ function ouvrirCreation(edition) {
 }
 
 $('#bHasard').onclick = () => { profil.avatar = avatarAleatoire(); rendreOptions(); };
+$('#bObjectifs').onclick = () => ouvrirObjectifs();
+$('#bFermerObjectifs').onclick = () => $('#objectifs').classList.add('hidden');
 $('#chkHote').onchange = () => $('#mdp').classList.toggle('hidden', !$('#chkHote').checked);
 $('#formJoin').onsubmit = (e) => {
   e.preventDefault();

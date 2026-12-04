@@ -16,6 +16,9 @@ const Village = (() => {
   const prevAlive = new Map();
   let targetable = new Set(), selected = new Set(), voteLines = [], votesCount = new Map();
   let hover = null, onPick = null, meId = null;
+  // conseil autour du feu : rondins, déplacements libres pendant le débat
+  let geo = null, slots = [], phaseCour = 'lobby', movable = false, onMove = null, marque = null;
+  const cur = new Map();
   let flashCol = null, flashT = 0;
   let houses = [], trees = [], stars = [], hills = [], hills2 = [], eyes = [], flies = [], clouds = [];
   const parts = [];
@@ -369,11 +372,103 @@ const Village = (() => {
     const ry = Math.max(Math.min(rx * 0.55, H * 0.21), 150 * S);
     // assez de place pour que le joueur de devant ne soit pas dans les flammes
     if (rx < ry * 1.3) rx = ry * 1.3;
-    players = shown.map((p, i) => {
+    geo = { fc, rx, ry, k: n > 14 ? 0.85 : 1 };
+    slots = shown.map((p, i) => {
       const a = Math.PI / 2 + (i / Math.max(1, n)) * Math.PI * 2 + (n % 2 ? 0 : Math.PI / n);
-      const depth = (Math.sin(a) + 1) / 2; // 0 au fond, 1 devant
-      return { ...p, a, x: fc.x + Math.cos(a) * rx, y: fc.y + Math.sin(a) * ry, sc: S * (0.78 + depth * 0.55) * (n > 14 ? 0.85 : 1), depth, seed: (p.id * 2.37) % 7 };
+      return { i, a, x: fc.x + Math.cos(a) * rx, y: fc.y + Math.sin(a) * ry, owner: p };
     });
+    players = shown.map((p, i) => {
+      const sl = slots[i];
+      const c = cur.get(p.id);
+      const q = { ...p, a: sl.a, home: sl, x: c ? c.x : sl.x, y: c ? c.y : sl.y, seed: (p.id * 2.37) % 7 };
+      q.sc = echelle(q.y);
+      return q;
+    });
+  }
+
+  function echelle(y) {
+    if (!geo) return S;
+    const depth = Math.max(0, Math.min(1.25, (y - (geo.fc.y - geo.ry)) / (2 * geo.ry)));
+    return S * (0.78 + depth * 0.55) * geo.k;
+  }
+
+  /** Où le joueur veut être : position libre, rondin choisi, debout près du sien pendant le débat, ou assis. */
+  function cible(p) {
+    const { fc, rx, ry } = geo;
+    if (p.pos) return { x: fc.x + p.pos[0] * rx, y: fc.y + p.pos[1] * ry, assis: p.siege != null };
+    const h = p.home;
+    const enJeu = p.inGame && p.alive;
+    if (phaseCour === 'debat' && enJeu) return { x: fc.x + (h.x - fc.x) * 0.8, y: fc.y + (h.y - fc.y) * 0.8, assis: false };
+    return { x: h.x, y: h.y, assis: enJeu };
+  }
+
+  function bouger(dt) {
+    if (!geo) return;
+    const v = 150 * S;
+    for (const p of players) {
+      const t = cible(p);
+      let c = cur.get(p.id);
+      if (!c) { c = { x: t.x, y: t.y }; cur.set(p.id, c); }
+      const dx = t.x - c.x, dy = t.y - c.y, d = Math.hypot(dx, dy);
+      if (d > 1) {
+        const k = Math.min(1, (v * dt) / d);
+        c.x += dx * k; c.y += dy * k;
+        p.dir = dx < -0.5 ? -1 : dx > 0.5 ? 1 : p.dir;
+      }
+      p.moving = d > 1;
+      p.assis = t.assis && !p.moving;
+      p.x = c.x; p.y = c.y; p.sc = echelle(c.y);
+    }
+  }
+
+  function rondinLibre(i) {
+    const sl = slots[i];
+    return sl && sl.owner.alive && sl.owner.inGame && !players.some((p) => p.id !== meId && p.alive && p.siege === i);
+  }
+
+  function drawRondin(sl) {
+    const sc = echelle(sl.y);
+    ctx.save(); ctx.translate(sl.x, sl.y + 3 * sc); ctx.scale(sc, sc);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, 5, 28, 5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#5b3a1f'; ctx.beginPath(); ctx.roundRect(-26, -5, 52, 11, 5); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,15,5,0.55)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-18, -1); ctx.lineTo(10, -2); ctx.moveTo(-8, 3); ctx.lineTo(18, 2); ctx.stroke();
+    ctx.fillStyle = '#c29a63'; ctx.beginPath(); ctx.ellipse(26, 0.5, 3.2, 5.5, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#7a5530'; ctx.beginPath(); ctx.ellipse(26, 0.5, 1.6, 3, 0, 0, 7); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawMarque() {
+    if (!marque) return;
+    const k = (T - marque.t) / 0.8;
+    if (k > 1) { marque = null; return; }
+    ctx.strokeStyle = `rgba(255,220,150,${1 - k})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(marque.x, marque.y, (8 + k * 16) * S, (3 + k * 6) * S, 0, 0, 7); ctx.stroke();
+  }
+
+  /** Clic sur le sol pendant le débat : on marche jusque-là (ou on s'assied sur le rondin visé). */
+  function clicSol(e) {
+    if (!movable || !geo || !onMove) return;
+    const r = cv.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const { fc, rx, ry } = geo;
+    let best = null, bd = Infinity;
+    for (const sl of slots) {
+      const d = Math.hypot(x - sl.x, (y - sl.y) * 1.6);
+      if (d < 34 * echelle(sl.y) && d < bd && rondinLibre(sl.i)) { best = sl; bd = d; }
+    }
+    let nx, ny, siege = null;
+    if (best) { nx = (best.x - fc.x) / rx; ny = (best.y - fc.y) / ry; siege = best.i; }
+    else {
+      nx = (x - fc.x) / rx; ny = (y - fc.y) / ry;
+      const d = Math.hypot(nx, ny);
+      if (d < 0.4) { const k = 0.4 / Math.max(d, 0.01); nx *= k; ny *= k; }
+      nx = Math.max(-2, Math.min(2, nx)); ny = Math.max(-1.25, Math.min(1.35, ny));
+    }
+    marque = { x: fc.x + nx * rx, y: fc.y + ny * ry, t: T };
+    const moi = players.find((p) => p.id === meId);
+    if (moi) { moi.pos = [nx, ny]; moi.siege = siege; const d = data.find((p) => p.id === meId); if (d) { d.pos = moi.pos; d.siege = siege; } }
+    onMove({ x: nx, y: ny, siege });
   }
 
   function drawTomb(p, k) {
@@ -422,8 +517,9 @@ const Village = (() => {
         ctx.beginPath(); ctx.ellipse(0, 0, 22, 7, 0, 0, 7); ctx.stroke();
         if (sel || hov) { ctx.globalAlpha *= 0.35; ctx.drawImage(sel ? sprites.glowR : sprites.glowW, -40, -90, 80, 100); ctx.globalAlpha = p.connected ? 1 : 0.45; }
       }
-      const regard = Math.max(-1, Math.min(1, -Math.cos(p.a) * 0.9));
-      drawAvatar(ctx, p.avatar, { t: T, seed: p.seed, parle: bubbles.has(p.id) && bubbles.get(p.id).until > T, regard });
+      const regard = p.moving ? (p.dir || 0) : Math.max(-1, Math.min(1, -(p.x - (geo ? geo.fc.x : p.x)) / 120));
+      if (p.assis && !dead) ctx.translate(0, 8);
+      drawAvatar(ctx, p.avatar, { t: T, seed: p.seed, parle: bubbles.has(p.id) && bubbles.get(p.id).until > T, regard, marche: p.moving ? 1 : 0 });
       ctx.restore();
       if (dead) deathAnim.set(p.id, da ?? T);
       if (dead && da && k < 1) drawTomb(p, k);
@@ -517,7 +613,7 @@ const Village = (() => {
       else if (h.win) hole(h.x, h.y - h.h * 0.6, h.w * 0.6, 0.4);
     }
     for (const p of players) {
-      if (p.alive && p.avatar && ['lanterne', 'torche', 'bougie'].includes(p.avatar.accessoire)) hole(p.x, p.y - 30 * p.sc, 90 * p.sc, 0.7);
+      if (p.alive && p.avatar && (['lanterne', 'torche', 'bougie', 'boule'].includes(p.avatar.accessoire) || ['feufollet'].includes(p.avatar.compagnon) || p.avatar.chapeau === 'aureole')) hole(p.x, p.y - 30 * p.sc, 90 * p.sc, 0.7);
     }
     lctx.globalAlpha = 1;
     ctx.drawImage(lightCv, 0, 0, W, H);
@@ -577,7 +673,10 @@ const Village = (() => {
     drawLandscape();
     ctx.save(); ctx.globalCompositeOperation = 'source-over'; drawParticles('smoke'); ctx.restore();
     const fc = fireCenter();
+    bouger(Math.min(0.05, dt));
+    const enPartie = players.some((p) => p.inGame);
     const scene = [
+      ...(enPartie ? slots.filter((sl) => sl.owner.alive).map((sl) => [sl.y + 0.5, () => drawRondin(sl)]) : []),
       ...houses.map((h) => [h.y, () => drawHouse(h)]),
       ...players.map((p) => [p.y, () => drawPlayer(p)]),
       [fc.y, drawBonfire],
@@ -589,6 +688,7 @@ const Village = (() => {
     // braises et flammes par-dessus l'obscurité pour qu'elles brillent
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; drawParticles('flame'); drawParticles('ember'); ctx.restore();
     drawVoteLines();
+    drawMarque();
     players.forEach(drawBubble);
     drawMood();
     requestAnimationFrame(frame);
@@ -630,11 +730,12 @@ const Village = (() => {
       cv.addEventListener('mousemove', (e) => {
         const p = pick(e);
         hover = p && targetable.has(p.id) ? p.id : null;
-        cv.style.cursor = hover != null ? 'pointer' : 'default';
+        cv.style.cursor = hover != null ? 'pointer' : movable ? 'crosshair' : 'default';
       });
       cv.addEventListener('click', (e) => {
         const p = pick(e);
         if (p && targetable.has(p.id) && onPick) onPick(p.id);
+        else clicSol(e);
       });
       requestAnimationFrame(frame);
     },
@@ -662,5 +763,14 @@ const Village = (() => {
       while (burning < n && houses.some((h) => !h.fire)) igniteOne(true);
     },
     onPick(cb) { onPick = cb; },
+    onMove(cb) { onMove = cb; },
+    setPhase(ph) { phaseCour = ph; },
+    setMovable(on) { movable = on; },
+    /** Mon propre rondin, pour y retourner d'un clic. */
+    monRondin() {
+      const sl = slots.find((s) => s.owner.id === meId);
+      if (!sl || !geo) return null;
+      return { x: (sl.x - geo.fc.x) / geo.rx, y: (sl.y - geo.fc.y) / geo.ry, siege: sl.i, libre: rondinLibre(sl.i) };
+    },
   };
 })();

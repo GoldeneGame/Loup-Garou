@@ -64,6 +64,7 @@
       <div class="apercu">
         <canvas id="apercu" width="240" height="280"></canvas>
         <button id="bHasard" type="button">🎲 Au hasard</button>
+        <button id="bObjectifs" type="button">🏆 Objectifs</button>
       </div>
       <div id="options"></div>
     </div>
@@ -109,12 +110,22 @@
 </div>
 
 <!-- fin de partie -->
+<div id="objectifs" class="overlay hidden">
+  <div class="boite objectifs-boite">
+    <h2>🏆 Objectifs</h2>
+    <p class="attente">Accomplis-les au fil des parties pour débloquer de nouveaux skins pour ton villageois.</p>
+    <div id="objectifsListe"></div>
+    <div class="boutons"><button class="principal" id="bFermerObjectifs" type="button">Fermer</button></div>
+  </div>
+</div>
+
 <div id="fin" class="overlay hidden"><div class="boite" id="finBoite"></div></div>
 
 <div id="toast"></div>
 
 <script src="roles.js"></script>
 <script src="cachets.js"></script>
+<script src="objectifs.js"></script>
 <script src="avatar.js"></script>
 <script src="village.js"></script>
 <script src="sound.js"></script>

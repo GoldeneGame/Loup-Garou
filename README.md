@@ -40,7 +40,12 @@ Le panneau de création range les choix en listes déroulantes, par catégorie (
 - **🎒 Équipement** : 17 objets en main (lanterne, torche et bougie qui éclairent la nuit, épée, arc, luth, chope, baguette…)
   et un compagnon animé (chat noir, chien, poule, crapaud, ou corbeau et chouette sur l'épaule).
 
-Bouton 🎲 pour tirer au hasard. Le personnage est retenu par le navigateur et se modifie à tout moment (**✏ Mon personnage**).
+Bouton 🎲 pour tirer au hasard.
+
+**🏆 Objectifs** : 9 objectifs à accomplir au fil des parties (jouer 10 parties, gagner avec les loups,
+mourir 8 fois, jouer 6 rôles différents, gagner en solitaire…). Chacun débloque un skin : manteau royal,
+masque de loup, couronne de laurier, auréole, faux de la Mort, boule de cristal, feu follet, colombe, louveteau.
+La progression est gardée par le navigateur du joueur, quel que soit l'hôte. Le personnage est retenu par le navigateur et se modifie à tout moment (**✏ Mon personnage**).
 
 ## Rôles
 
@@ -54,6 +59,14 @@ Bouton 🎲 pour tirer au hasard. Le personnage est retenu par le navigateur et 
 | 🏹 | Chasseur | En mourant, emporte un joueur avec lui. |
 | 💘 | Cupidon | La première nuit, lie deux amoureux : si l'un meurt, l'autre meurt de chagrin. |
 | 👧 | Petite Fille | Peut espionner les loups (leurs messages anonymes et leurs cibles), au risque d'être repérée. |
+| 🖤 | Loup Noir | Loup de la meute ; une fois par partie, il peut infecter la victime des loups au lieu de la tuer : elle devient Loup-Garou. |
+| 🌿 | Enfant Sauvage | Choisit un modèle la première nuit ; si son modèle meurt, il devient Loup-Garou. |
+| 🛡️ | Garde | Chaque nuit, protège un joueur des loups (jamais deux nuits de suite le même). |
+| ⚰️ | Fossoyeur | En mourant, désigne un joueur : le village apprend qu'entre lui et un autre, l'un est un loup et l'autre non. |
+| 🐐 | Bouc Émissaire | En cas d'égalité au vote, c'est lui qui est exécuté. |
+| 🧠 | Mentaliste | Pendant le vote, sait si le joueur en tête est du camp du village ou non. |
+| 😇 | Ange | Gagne seul s'il est exécuté au premier vote ; sinon, simple villageois. |
+| 🪈 | Joueur de Flûte | Charme deux joueurs chaque nuit ; gagne seul quand tous les survivants sont charmés. |
 | 🃏 | Voleur | Deux cartes de plus au centre ; la première nuit, il peut échanger la sienne. |
 | 🎖 | Maire | (option) Élu le premier jour, sa voix compte double et il a le dernier mot en cas d'égalité au vote ; en mourant, il désigne son successeur. |
 
@@ -75,9 +88,9 @@ Les réglages sont gardés pour la prochaine fois (`data/reglages.json`).
 
 ## Déroulement
 
-Nuit : Voleur et Cupidon (1re nuit), Amoureux, Voyante, Loups-Garous (+ Petite Fille), Loup Blanc (une nuit sur deux), Sorcière.
+Nuit : Voleur, Cupidon, Amoureux et Enfant Sauvage (1re nuit), Voyante, Garde, Loups-Garous (+ Petite Fille), Loup Noir, Loup Blanc (une nuit sur deux), Sorcière, Joueur de Flûte.
 Jour : annonce des morts, derniers mots du Chasseur ou du Maire, élection du Maire,
-débat (le vote commence quand tout le monde est prêt ou à la fin du temps), vote (flèches visibles par tous), départage par le Maire en cas d'égalité, verdict.
+débat (chacun se promène librement en cliquant sur le sol ; le vote commence dès que tous les vivants sont assis sur un rondin autour du feu, ou à la fin du temps), vote (flèches visibles par tous), départage par le Maire en cas d'égalité, verdict.
 
 Un rôle mort ou resté au centre est quand même « appelé » la nuit, pour une durée au hasard : impossible de deviner.
 Tout est décidé par le serveur : chaque joueur ne reçoit que ce qu'il a le droit de savoir.
