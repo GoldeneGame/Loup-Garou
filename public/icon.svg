@@ -7,45 +7,59 @@
       <stop offset="0" stop-color="#ffd24a"/><stop offset="0.5" stop-color="#f07a22"/><stop offset="1" stop-color="#b8261b"/>
     </linearGradient>
     <linearGradient id="poil" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#9aa0ad"/><stop offset="1" stop-color="#5d6270"/>
+      <stop offset="0" stop-color="#7d8290"/><stop offset="1" stop-color="#3f424d"/>
     </linearGradient>
-    <radialGradient id="oeil" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#fff3a0"/><stop offset="0.6" stop-color="#ffc21a"/><stop offset="1" stop-color="#e07a10"/>
+    <radialGradient id="oeil" cx="50%" cy="50%" r="60%">
+      <stop offset="0" stop-color="#fff0a0"/><stop offset="0.45" stop-color="#ffb020"/><stop offset="1" stop-color="#e02a10"/>
+    </radialGradient>
+    <radialGradient id="lueur" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff5a1a" stop-opacity="0.7"/><stop offset="1" stop-color="#ff2a00" stop-opacity="0"/>
     </radialGradient>
     <clipPath id="rond"><circle cx="128" cy="128" r="118"/></clipPath>
   </defs>
+  <!-- même fond que l'ancien logo : nuit, lune, flammes, cercle de braise -->
   <circle cx="128" cy="128" r="122" fill="url(#nuit)"/>
   <g clip-path="url(#rond)">
     <circle cx="186" cy="62" r="26" fill="#f4ecd2" opacity="0.9"/>
     <circle cx="178" cy="56" r="5" fill="#d8cfb0"/><circle cx="194" cy="70" r="4" fill="#d8cfb0"/>
     <path d="M0 256 L0 200 Q20 150 34 196 Q44 130 70 190 Q84 160 96 214 L160 214 Q172 160 186 190 Q212 130 222 196 Q236 150 256 200 L256 256 Z" fill="url(#feu)"/>
   </g>
-  <!-- oreilles -->
-  <path d="M58 30 L112 92 L66 128 Z" fill="url(#poil)" stroke="#2a2633" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M198 30 L144 92 L190 128 Z" fill="url(#poil)" stroke="#2a2633" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M66 52 L100 92 L72 114 Z" fill="#4a3346"/>
-  <path d="M190 52 L156 92 L184 114 Z" fill="#4a3346"/>
-  <!-- tête -->
-  <path d="M128 232 L76 186 L48 150 L56 104 L92 92 Q128 80 164 92 L200 104 L208 150 L180 186 Z" fill="url(#poil)" stroke="#2a2633" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M48 150 L28 158 L58 168 L40 184 L78 186 Z" fill="#8a909d" stroke="#2a2633" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M208 150 L228 158 L198 168 L216 184 L178 186 Z" fill="#8a909d" stroke="#2a2633" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M112 90 L128 132 L144 90 Q128 84 112 90 Z" fill="#4f5360"/>
+  <!-- oreilles dressées, écartées -->
+  <path d="M42 22 L106 90 L60 124 Z" fill="url(#poil)" stroke="#1e1a22" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M214 22 L150 90 L196 124 Z" fill="url(#poil)" stroke="#1e1a22" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M52 44 L94 90 L66 110 Z" fill="#3a1e22"/>
+  <path d="M204 44 L162 90 L190 110 Z" fill="#3a1e22"/>
+  <!-- tête hérissée -->
+  <path d="M128 244 L100 226 L76 232 L82 210 L54 206 L64 188 L36 178 L54 162 L32 146 L54 136 L48 102 L92 92 Q128 80 164 92 L208 102 L202 136 L224 146 L202 162 L220 178 L192 188 L202 206 L174 210 L180 232 L156 226 Z"
+        fill="url(#poil)" stroke="#1e1a22" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M112 94 L128 136 L144 94 Q128 88 112 94 Z" fill="#2e3039"/>
   <!-- museau -->
-  <path d="M128 232 L98 184 Q128 158 158 184 Z" fill="#ece7dc" stroke="#2a2633" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M84 150 Q104 160 112 184 L98 184 Z" fill="#d9d3c6"/>
-  <path d="M172 150 Q152 160 144 184 L158 184 Z" fill="#d9d3c6"/>
-  <ellipse cx="128" cy="186" rx="15" ry="10" fill="#1b1720"/>
-  <ellipse cx="123" cy="183" rx="4" ry="2.5" fill="#6a6470"/>
-  <!-- yeux -->
-  <g>
-    <circle cx="96" cy="136" r="22" fill="#ffb21a" opacity="0.25"/>
-    <circle cx="160" cy="136" r="22" fill="#ffb21a" opacity="0.25"/>
-    <path d="M76 132 Q94 118 114 136 Q94 150 76 132 Z" fill="url(#oeil)" stroke="#1b1720" stroke-width="4"/>
-    <path d="M180 132 Q162 118 142 136 Q162 150 180 132 Z" fill="url(#oeil)" stroke="#1b1720" stroke-width="4"/>
-    <ellipse cx="96" cy="134" rx="3.5" ry="8" fill="#1b1720"/>
-    <ellipse cx="160" cy="134" rx="3.5" ry="8" fill="#1b1720"/>
-    <path d="M72 120 L114 128" stroke="#2a2633" stroke-width="6" stroke-linecap="round"/>
-    <path d="M184 120 L142 128" stroke="#2a2633" stroke-width="6" stroke-linecap="round"/>
+  <path d="M128 236 L94 216 L86 176 Q102 150 114 128 L142 128 Q154 150 170 176 L162 216 Z" fill="#c9c2b4" stroke="#1e1a22" stroke-width="4" stroke-linejoin="round"/>
+  <!-- gueule ouverte -->
+  <path d="M90 174 Q128 164 166 174 Q162 214 128 228 Q94 214 90 174 Z" fill="#4a0a0e" stroke="#1e1a22" stroke-width="4" stroke-linejoin="round"/>
+  <ellipse cx="128" cy="214" rx="16" ry="8" fill="#b8323e"/>
+  <g fill="#f6f1e4" stroke="#1e1a22" stroke-width="2" stroke-linejoin="round">
+    <path d="M94 173 L106 171 L100 200 Z"/>
+    <path d="M162 173 L150 171 L156 200 Z"/>
+    <path d="M108 171 L116 170 L112 180 Z"/><path d="M118 169 L126 169 L122 178 Z"/>
+    <path d="M130 169 L138 169 L134 178 Z"/><path d="M140 170 L148 171 L144 180 Z"/>
+    <path d="M104 214 L112 218 L110 200 Z"/>
+    <path d="M152 214 L144 218 L146 200 Z"/>
   </g>
+  <!-- truffe et rides du rictus -->
+  <path d="M106 150 Q128 140 150 150" fill="none" stroke="#1e1a22" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M110 142 Q128 133 146 142" fill="none" stroke="#1e1a22" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="128" cy="160" rx="15" ry="9.5" fill="#141016"/>
+  <ellipse cx="123" cy="157" rx="4" ry="2.4" fill="#5e5864"/>
+  <!-- yeux furieux -->
+  <circle cx="94" cy="126" r="26" fill="url(#lueur)"/>
+  <circle cx="162" cy="126" r="26" fill="url(#lueur)"/>
+  <path d="M72 114 L114 126 L104 136 Q86 136 72 114 Z" fill="url(#oeil)" stroke="#1e1a22" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M184 114 L142 126 L152 136 Q170 136 184 114 Z" fill="url(#oeil)" stroke="#1e1a22" stroke-width="4" stroke-linejoin="round"/>
+  <ellipse cx="97" cy="128" rx="2.6" ry="7" fill="#141016"/>
+  <ellipse cx="159" cy="128" rx="2.6" ry="7" fill="#141016"/>
+  <!-- sourcils froncés -->
+  <path d="M60 100 L120 118 L118 128 L66 112 Z" fill="#1e1a22"/>
+  <path d="M196 100 L136 118 L138 128 L190 112 Z" fill="#1e1a22"/>
   <circle cx="128" cy="128" r="122" fill="none" stroke="#e8742a" stroke-width="8"/>
 </svg>

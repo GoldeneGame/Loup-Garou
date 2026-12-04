@@ -65,7 +65,9 @@ function etat(st) {
   // morts : son et feu
   const morts = new Set(S.players.filter((p) => !p.alive && !p.spectator && S.phase !== 'lobby').map((p) => p.id));
   const nouveaux = [...morts].filter((id) => !prevMorts.has(id));
-  if (nouveaux.length && ancien) { Sound.glas(); if (S.phase === 'aube') Village.ignite(); }
+  if (nouveaux.length && ancien) Sound.glas();
+  // une maison brûle pour chaque innocent mort (un mort dont le rôle est caché compte aussi : rien n'est trahi)
+  Village.setBurning(S.players.filter((p) => morts.has(p.id) && p.role !== 'loup_garou').length);
   prevMorts = morts;
 
   if (!S.action || S.action.kind !== 'cupidon') choixCupidon = [];
@@ -685,25 +687,42 @@ requestAnimationFrame(boucleApercu);
 function rendreOptions() {
   const box = $('#options');
   box.innerHTML = '';
-  const groupes = [
-    ['peau', 'Peau', 'couleur'], ['yeux', 'Yeux', 'couleur'], ['cheveux', 'Coiffure'], ['couleurCheveux', 'Cheveux', 'couleur'],
-    ['barbe', 'Barbe'], ['chapeau', 'Couvre-chef'], ['tenue', 'Tenue'], ['couleurTenue', 'Couleur de la tenue', 'couleur'],
-    ['accessoire', 'À la main'],
-  ];
-  for (const [k, titre, type] of groupes) {
-    const g = el('div', 'opt-groupe');
-    g.append(el('div', 'titre', titre));
-    const c = el('div', 'opt-choix');
-    for (const v of AVATAR[k]) {
-      const [val, lab] = Array.isArray(v) ? v : [v, ''];
-      const b = el('button', (type === 'couleur' ? 'pastille' : '') + (profil.avatar[k] === val ? ' on' : ''), type === 'couleur' ? '' : lab);
-      b.type = 'button';
-      if (type === 'couleur') b.style.background = val;
-      b.onclick = () => { profil.avatar[k] = val; rendreOptions(); };
-      c.append(b);
+  profil.avatar = Object.assign({}, AVATAR_DEFAUT, profil.avatar);
+  for (const [titre, champs] of CATEGORIES_AVATAR) {
+    const g = el('fieldset', 'opt-categorie');
+    g.append(el('legend', '', titre));
+    for (const [k, label, couleur] of champs) {
+      const liste = AVATAR[k];
+      const ligne = el('label', 'opt-ligne');
+      ligne.append(el('span', 'opt-nom', label));
+      const sel = el('select');
+      for (const [val, lab] of liste) {
+        const o = el('option', '', esc(lab)); o.value = val;
+        if (couleur) { o.style.background = val; o.style.color = clair(val) ? '#1b120c' : '#f4e6c8'; }
+        sel.append(o);
+      }
+      sel.value = profil.avatar[k];
+      if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+      const pastille = el('span', 'opt-pastille');
+      const maj = () => { profil.avatar[k] = sel.value; if (couleur) pastille.style.background = sel.value; };
+      sel.onchange = maj;
+      const fleche = (d) => {
+        const b = el('button', 'opt-fleche', d < 0 ? '◀' : '▶'); b.type = 'button';
+        b.title = d < 0 ? 'Précédent' : 'Suivant';
+        b.onclick = (e) => { e.preventDefault(); sel.selectedIndex = (sel.selectedIndex + d + liste.length) % liste.length; maj(); };
+        return b;
+      };
+      if (couleur) { pastille.style.background = sel.value; ligne.append(pastille); }
+      ligne.append(fleche(-1), sel, fleche(1));
+      g.append(ligne);
     }
-    g.append(c); box.append(g);
+    box.append(g);
   }
+}
+
+function clair(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return ((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 > 140;
 }
 
 function ouvrirCreation(edition) {

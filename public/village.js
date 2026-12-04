@@ -20,7 +20,9 @@ const Village = (() => {
   let houses = [], trees = [], stars = [], hills = [], hills2 = [], eyes = [], flies = [], clouds = [];
   const parts = [];
   let sprites = {};
-  let lightCv, lctx, burnt = 0;
+  let lightCv, lctx, burning = 0;
+  // Vue plongeante : l'horizon est haut, le feu au milieu de la place.
+  const HOR = 0.30, FEU = 0.62;
 
   // ---------------------------------------------------------------- préparation
 
@@ -37,8 +39,8 @@ const Village = (() => {
   function rand(a, b) { return a + Math.random() * (b - a); }
 
   function build() {
-    const horizon = H * 0.52;
-    stars = Array.from({ length: 220 }, () => ({ x: Math.random(), y: Math.random() * 0.5, r: Math.random() * 1.4 + 0.3, ph: Math.random() * 7, sp: rand(0.5, 2.5) }));
+    const horizon = H * HOR;
+    stars = Array.from({ length: 220 }, () => ({ x: Math.random(), y: Math.random() * (HOR - 0.02), r: Math.random() * 1.4 + 0.3, ph: Math.random() * 7, sp: rand(0.5, 2.5) }));
     const ridge = (n, base, amp, seed) => Array.from({ length: n + 1 }, (_, i) => {
       const x = i / n;
       return base - (Math.sin(x * 7 + seed) * 0.5 + Math.sin(x * 17 + seed * 2) * 0.3 + Math.sin(x * 37 + seed) * 0.15) * amp;
@@ -54,27 +56,55 @@ const Village = (() => {
     flies = Array.from({ length: 26 }, () => ({ x: Math.random() * W, y: rand(horizon, H), vx: rand(-10, 10), vy: rand(-6, 6), ph: Math.random() * 7 }));
   }
 
-  /** Maisons réparties dans la partie visible (entre les panneaux), certaines en feu. */
+  /** Maisons en rangées vers l'horizon, de plus en plus petites, autour de la place (aucune en feu au départ). */
   function buildHouses() {
-    const horizon = H * 0.52;
     const L = focusL, span = Math.max(400, (focusR || W) - focusL);
+    const cx = L + span / 2, cy = H * FEU;
+    const rx = span * 0.42 + 40 * S, ry = Math.min(rx * 0.55, H * 0.21) + 30 * S;
     houses = [];
-    const n = Math.max(6, Math.round(span / (170 * S)));
-    for (let i = 0; i < n; i++) {
-      const fx = (i + 0.5) / n;
-      if (Math.abs(fx - 0.5) < 0.12) continue; // dégage le centre
-      const near = Math.abs(fx - 0.5) > 0.3;
-      const w = rand(95, 140) * S * (near ? 1.15 : 0.9);
-      houses.push({
-        x: L + fx * span + rand(-20, 20) * S, y: horizon + (near ? rand(55, 85) : rand(18, 35)) * S, w, h: w * rand(0.55, 0.7),
-        roof: w * rand(0.45, 0.6), wall: ['#6e5a45', '#7a6650', '#5d4c3b', '#857057'][i % 4],
-        roofCol: ['#4a3826', '#5a4029', '#3f3022', '#6b4a2b'][(i * 3) % 4],
-        fire: false, fireAmt: 0, seed: Math.random() * 10, win: Math.random() < 0.8,
-      });
+    const rangees = [[HOR + 0.03, 0.42], [HOR + 0.075, 0.6], [HOR + 0.135, 0.8]];
+    let k = 0;
+    for (const [fy, sc] of rangees) {
+      const y0 = H * fy, pas = 150 * S * sc;
+      const n = Math.floor(span / pas);
+      for (let i = 0; i < n; i++) {
+        const w = rand(95, 135) * S * sc;
+        const x = L + (i + 0.5) * (span / n) + rand(-0.2, 0.2) * pas;
+        const y = y0 + rand(-4, 4) * S * sc;
+        // pas de maison sur la place (là où se tiennent les joueurs)
+        const dy = (y - cy) / ry;
+        if (Math.abs(dy) < 1 && Math.abs(x - cx) < rx * Math.sqrt(1 - dy * dy) + w * 0.6) continue;
+        if (Math.random() < 0.15) continue;
+        houses.push({
+          x, y, w, h: w * rand(0.55, 0.7), roof: w * rand(0.45, 0.6), sc,
+          wall: ['#6e5a45', '#7a6650', '#5d4c3b', '#857057'][k % 4], roofCol: ['#4a3826', '#5a4029', '#3f3022', '#6b4a2b'][(k * 3) % 4],
+          fire: false, fireAmt: 0, seed: Math.random() * 10, win: Math.random() < 0.8,
+        });
+        k++;
+      }
     }
     houses.sort((a, b) => a.y - b.y);
-    // le village brûle : 3 maisons en feu au départ
-    houses.slice().sort(() => Math.random() - 0.5).slice(0, Math.min(3 + burnt, houses.length)).forEach((h) => { h.fire = true; h.fireAmt = rand(0.6, 1); });
+    const n = burning; burning = 0;
+    for (let i = 0; i < n; i++) igniteOne(false);
+  }
+
+  /** Une maison de plus prend feu, du côté du village qui brûle le moins. */
+  function igniteOne(anime) {
+    const cx = (focusL + focusR) / 2;
+    const calmes = houses.filter((h) => !h.fire);
+    if (!calmes.length) return;
+    const cote = (h) => (h.x < cx ? 'g' : 'd');
+    const feux = { g: 0, d: 0 };
+    houses.filter((h) => h.fire).forEach((h) => feux[cote(h)]++);
+    let choix = feux.g === feux.d ? (Math.random() < 0.5 ? 'g' : 'd') : feux.g < feux.d ? 'g' : 'd';
+    let pool = calmes.filter((h) => cote(h) === choix);
+    if (!pool.length) pool = calmes;
+    const h = pool[Math.floor(Math.random() * pool.length)];
+    h.fire = true;
+    burning++;
+    if (!anime) { h.fireAmt = rand(0.75, 1); return; }
+    h.fireAmt = 0.15;
+    const grow = setInterval(() => { h.fireAmt = Math.min(1, h.fireAmt + 0.04); if (h.fireAmt >= 1) clearInterval(grow); }, 200);
   }
 
   function resize() {
@@ -97,7 +127,7 @@ const Village = (() => {
   }
 
   function fireCenter() {
-    return { x: (focusL + focusR) / 2, y: H * 0.63 };
+    return { x: (focusL + focusR) / 2, y: H * FEU };
   }
 
   function updateParticles(dt) {
@@ -110,15 +140,15 @@ const Village = (() => {
     // maisons en feu
     for (const h of houses) {
       if (!h.fire) continue;
-      const k = h.fireAmt;
+      const k = h.fireAmt, z = S * (h.sc || 1);
       for (let i = 0; i < 3 * k; i++) {
         const u = Math.random();
         const rx = h.x - h.w / 2 + u * h.w;
         const ry = h.y - h.h - (1 - Math.abs(u - 0.5) * 2) * h.roof * 0.9;
-        emit('flame', rx, ry + rand(0, 10) * S, { vy: rand(-90, -40) * S, size: rand(12, 26) * S * k, max: rand(0.4, 0.9) });
+        emit('flame', rx, ry + rand(0, 10) * z, { vy: rand(-90, -40) * z, size: rand(12, 26) * z * k, max: rand(0.4, 0.9) });
       }
-      if (Math.random() < 0.3 * k) emit('ember', h.x + rand(-h.w / 3, h.w / 3), h.y - h.h - h.roof * 0.6, { vy: rand(-120, -50) * S, vx: rand(-20, 40) * S, size: rand(1, 2.2) * S, max: rand(2, 4) });
-      if (Math.random() < 0.35 * k) emit('smoke', h.x + rand(-h.w / 4, h.w / 4), h.y - h.h - h.roof, { vy: rand(-35, -20) * S, size: rand(30, 50) * S, max: rand(4, 7) });
+      if (Math.random() < 0.3 * k) emit('ember', h.x + rand(-h.w / 3, h.w / 3), h.y - h.h - h.roof * 0.6, { vy: rand(-120, -50) * z, vx: rand(-20, 40) * z, size: rand(1, 2.2) * z, max: rand(2, 4) });
+      if (Math.random() < 0.35 * k) emit('smoke', h.x + rand(-h.w / 4, h.w / 4), h.y - h.h - h.roof, { vy: rand(-35, -20) * z, size: rand(30, 50) * z, max: rand(4, 7) });
     }
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i];
@@ -235,22 +265,22 @@ const Village = (() => {
           e.open -= 0.016;
           const blink = (e.open % 1.7) < 0.1 ? 0.15 : 1;
           const a = Math.min(1, e.open, e.dur - e.open) * blink * (n - 0.4) * 1.6;
-          const x = e.x * W, y = H * 0.52 + e.y * S, s = e.size * S * (loups ? 1.5 : 1);
+          const x = e.x * W, y = H * HOR + e.y * S, s = e.size * S * (loups ? 1.5 : 1);
           ctx.fillStyle = `rgba(255,${loups ? 60 : 200},${loups ? 30 : 60},${a})`;
           ctx.beginPath(); ctx.ellipse(x - 5 * s, y, 2.4 * s, 1.5 * s, 0.2, 0, 7); ctx.ellipse(x + 5 * s, y, 2.4 * s, 1.5 * s, -0.2, 0, 7); ctx.fill();
         }
       }
     }
     // sol
-    const g = ctx.createLinearGradient(0, H * 0.52, 0, H);
+    const g = ctx.createLinearGradient(0, H * HOR, 0, H);
     g.addColorStop(0, rgb(mix([86, 110, 60], [20, 22, 24], n)));
     g.addColorStop(1, rgb(mix([110, 90, 55], [28, 20, 16], n)));
-    ctx.fillStyle = g; ctx.fillRect(0, H * 0.52, W, H * 0.48);
+    ctx.fillStyle = g; ctx.fillRect(0, H * HOR, W, H * (1 - HOR));
     // place de terre battue autour du feu
     const fc = fireCenter();
     const pl = ctx.createRadialGradient(fc.x, fc.y, 0, fc.x, fc.y, Math.max(260 * S, (focusR - focusL) * 0.45));
     pl.addColorStop(0, rgb(mix([150, 120, 80], [70, 45, 30], n), 0.9)); pl.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.save(); ctx.translate(fc.x, fc.y); ctx.scale(1, 0.36); ctx.translate(-fc.x, -fc.y);
+    ctx.save(); ctx.translate(fc.x, fc.y); ctx.scale(1, 0.55); ctx.translate(-fc.x, -fc.y);
     ctx.fillStyle = pl; ctx.beginPath(); ctx.arc(fc.x, fc.y, Math.max(260 * S, (focusR - focusL) * 0.45), 0, 7); ctx.fill();
     ctx.restore();
   }
@@ -306,7 +336,7 @@ const Village = (() => {
     // pierres
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
-      const x = fc.x + Math.cos(a) * 42 * S, y = fc.y + Math.sin(a) * 15 * S;
+      const x = fc.x + Math.cos(a) * 42 * S, y = fc.y + Math.sin(a) * 22 * S;
       ctx.fillStyle = shade('#6a6670', -0.2 - nightT * 0.3 + (Math.sin(a) > 0 ? 0.1 : -0.2));
       ctx.beginPath(); ctx.ellipse(x, y, 10 * S, 6.5 * S, 0, 0, 7); ctx.fill();
     }
@@ -334,11 +364,11 @@ const Village = (() => {
     const shown = data.filter((p) => !p.spectator);
     const n = shown.length;
     const span = Math.max(300 * S, focusR - focusL);
-    const rx = Math.min(span * 0.42, 140 * S + n * 32 * S), ry = Math.min(rx * 0.4, H * 0.19);
+    const rx = Math.min(span * 0.42, 140 * S + n * 32 * S), ry = Math.min(rx * 0.55, H * 0.21);
     players = shown.map((p, i) => {
       const a = Math.PI / 2 + (i / Math.max(1, n)) * Math.PI * 2 + (n % 2 ? 0 : Math.PI / n);
       const depth = (Math.sin(a) + 1) / 2; // 0 au fond, 1 devant
-      return { ...p, a, x: fc.x + Math.cos(a) * rx, y: fc.y + Math.sin(a) * ry, sc: S * (0.95 + depth * 0.45) * (n > 14 ? 0.85 : 1), depth, seed: (p.id * 2.37) % 7 };
+      return { ...p, a, x: fc.x + Math.cos(a) * rx, y: fc.y + Math.sin(a) * ry, sc: S * (0.78 + depth * 0.55) * (n > 14 ? 0.85 : 1), depth, seed: (p.id * 2.37) % 7 };
     });
   }
 
@@ -466,7 +496,7 @@ const Village = (() => {
     const lw = lightCv.width, lh = lightCv.height, k = lw / W;
     lctx.globalCompositeOperation = 'source-over';
     lctx.clearRect(0, 0, lw, lh);
-    const dg = lctx.createLinearGradient(0, lh * 0.3, 0, lh * 0.6);
+    const dg = lctx.createLinearGradient(0, lh * 0.18, 0, lh * 0.42);
     dg.addColorStop(0, 'rgba(4,6,22,0)'); dg.addColorStop(1, `rgba(4,6,22,${0.52 * n})`);
     lctx.fillStyle = dg;
     lctx.fillRect(0, 0, lw, lh);
@@ -483,7 +513,7 @@ const Village = (() => {
       else if (h.win) hole(h.x, h.y - h.h * 0.6, h.w * 0.6, 0.4);
     }
     for (const p of players) {
-      if (p.alive && p.avatar && (p.avatar.accessoire === 'lanterne' || p.avatar.accessoire === 'torche')) hole(p.x, p.y - 30 * p.sc, 90 * p.sc, 0.7);
+      if (p.alive && p.avatar && ['lanterne', 'torche', 'bougie'].includes(p.avatar.accessoire)) hole(p.x, p.y - 30 * p.sc, 90 * p.sc, 0.7);
     }
     lctx.globalAlpha = 1;
     ctx.drawImage(lightCv, 0, 0, W, H);
@@ -543,13 +573,12 @@ const Village = (() => {
     drawLandscape();
     ctx.save(); ctx.globalCompositeOperation = 'source-over'; drawParticles('smoke'); ctx.restore();
     const fc = fireCenter();
-    for (const h of houses) if (h.y < fc.y - 40 * S) drawHouse(h);
-    const back = players.filter((p) => p.y < fc.y).sort((a, b) => a.y - b.y);
-    const front = players.filter((p) => p.y >= fc.y).sort((a, b) => a.y - b.y);
-    back.forEach(drawPlayer);
-    drawBonfire();
-    front.forEach(drawPlayer);
-    for (const h of houses) if (h.y >= fc.y - 40 * S) drawHouse(h);
+    const scene = [
+      ...houses.map((h) => [h.y, () => drawHouse(h)]),
+      ...players.map((p) => [p.y, () => drawPlayer(p)]),
+      [fc.y, drawBonfire],
+    ];
+    scene.sort((a, b) => a[0] - b[0]).forEach(([, f]) => f());
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; drawParticles('ember'); ctx.restore();
     drawLighting();
     drawFog();
@@ -623,13 +652,10 @@ const Village = (() => {
     setVotes(lines, counts) { voteLines = lines; votesCount = counts; },
     bubble(id, text) { bubbles.set(id, { text, start: T, until: T + Math.min(8, 2.5 + text.length / 18) }); },
     flash(col) { flashCol = col; flashT = T; },
-    /** Une maison de plus prend feu (pour les morts de la nuit). */
-    ignite() {
-      const calmes = houses.filter((h) => !h.fire);
-      const h = calmes[Math.floor(Math.random() * calmes.length)];
-      burnt++;
-      if (h) { h.fire = true; h.fireAmt = 0.2; const grow = setInterval(() => { h.fireAmt = Math.min(1, h.fireAmt + 0.05); if (h.fireAmt >= 1) clearInterval(grow); }, 200); }
-      else houses.forEach((x) => { x.fireAmt = 1; });
+    /** Autant de maisons en feu que d'innocents morts (0 = le village est intact). */
+    setBurning(n) {
+      if (n <= 0) { houses.forEach((h) => { h.fire = false; h.fireAmt = 0; }); burning = 0; return; }
+      while (burning < n && houses.some((h) => !h.fire)) igniteOne(true);
     },
     onPick(cb) { onPick = cb; },
   };

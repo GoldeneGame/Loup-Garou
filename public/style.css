@@ -155,18 +155,21 @@ h3 { color: var(--or); font-size: 15px; margin-top: 14px; text-transform: upperc
   background: linear-gradient(170deg, rgba(40, 26, 16, .97), rgba(18, 11, 7, .97)); border: 1px solid var(--or); border-radius: 16px;
   padding: 22px 26px; max-width: min(760px, 94vw); max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.8), 0 0 40px rgba(232,116,42,.15);
 }
+.boite.creation { max-width: min(960px, 96vw); }
 .creation h1 { text-align: center; font-size: 34px; margin-bottom: 2px; }
 .sous-titre { text-align: center; color: var(--pale); font-style: italic; margin: 0 0 14px; }
 .creation-corps { display: flex; gap: 18px; align-items: flex-start; }
 .apercu { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
 #apercu { background: radial-gradient(circle at 50% 75%, rgba(232,116,42,.35), rgba(0,0,0,.2) 65%); border-radius: 14px; border: 1px solid var(--bord); }
-#options { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
-.opt-groupe .titre { font-size: 12px; color: var(--pale); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
-.opt-choix { display: flex; flex-wrap: wrap; gap: 4px; }
-.opt-choix button { padding: 3px 7px; font-size: 12px; border-radius: 6px; }
-.opt-choix button.on { border-color: var(--or); background: linear-gradient(#8a4a1c, #5a2c10); color: #fff; }
-.pastille { width: 22px; height: 22px; padding: 0 !important; border-radius: 50% !important; border: 2px solid rgba(255,255,255,.2) !important; }
-.pastille.on { border-color: #fff !important; box-shadow: 0 0 8px #fff; }
+#options { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; align-content: start; }
+.opt-categorie { border: 1px solid var(--bord); border-radius: 10px; padding: 6px 10px 8px; margin: 0; background: rgba(0,0,0,.18); }
+.opt-categorie legend { color: var(--or); font-size: 13px; padding: 0 6px; letter-spacing: .5px; }
+.opt-ligne { display: flex; align-items: center; gap: 4px; margin: 5px 0; }
+.opt-nom { flex: 1; font-size: 13px; color: var(--pale); min-width: 70px; }
+.opt-ligne select { width: 138px; font-size: 13px; padding: 4px 6px; cursor: pointer; background: #24170f; }
+.opt-ligne select option { background: #24170f; color: var(--encre); }
+.opt-fleche { padding: 2px 6px !important; font-size: 10px !important; border-radius: 6px !important; }
+.opt-pastille { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); flex: none; }
 #formJoin { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; align-items: center; justify-content: center; }
 #formJoin #nom { flex: 1; min-width: 180px; }
 .check { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--pale); cursor: pointer; }

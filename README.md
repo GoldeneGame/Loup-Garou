@@ -3,8 +3,10 @@
 Jeu de loup-garou pour jouer à plusieurs, hébergé sur le PC de l'hôte (même principe que La Taverne, le JDR).
 Les joueurs n'installent rien : ils ouvrent un lien dans leur navigateur (PC, tablette ou téléphone).
 
-Le village de Cendreval brûle : la scène est entièrement animée (flammes, fumée, braises, étoiles, brume,
-lucioles, yeux des loups dans la forêt, passage du jour à la nuit). Les joueurs sont assis autour du grand feu de camp,
+Le village de Cendreval, vu d'un peu au-dessus, s'étend en rangées jusqu'à la forêt. Il est intact au début ;
+à chaque innocent qui meurt, une maison de plus prend feu, d'un côté puis de l'autre. La scène est entièrement animée
+(flammes, fumée, braises, étoiles, brume, lucioles, yeux des loups dans la forêt, passage du jour à la nuit).
+Les joueurs se tiennent en cercle autour du grand feu de camp,
 avec leur personnage qui respire, cligne des yeux et parle quand ils écrivent.
 
 ## Lancer une partie
@@ -28,10 +30,17 @@ Un joueur qui recharge la page ou perd sa connexion retrouve sa place automatiqu
 
 ## Personnages
 
-Peau, yeux, coiffure (8), couleur de cheveux, barbe, couvre-chef (capuche, paille, bonnet, béret, couronne de fleurs,
-chapeau pointu, casque…), tenue (tunique, robe, tablier, manteau, cape, armure) et sa couleur, objet à la main
-(lanterne et torche qui éclairent la nuit, fourche, bâton, hache, panier, grimoire). Bouton 🎲 pour tirer au hasard.
-Le personnage est retenu par le navigateur et se modifie à tout moment (**✏ Mon personnage**).
+Le panneau de création range les choix en listes déroulantes, par catégorie (flèches ◀ ▶ pour les faire défiler) :
+
+- **👤 Visage** : peau (dont verdâtre et bleutée), yeux, expression (souriant, malicieux, surpris, grognon, triste…),
+  détail (taches de rousseur, cicatrice, cache-œil, lunettes, peinture de guerre…).
+- **💇 Cheveux et barbe** : 14 coiffures (crête, afro, carré, couettes, tresses…), 14 couleurs, 8 barbes (favoris, collier, tressée…).
+- **👕 Tenue** : 11 vêtements (gilet, haillons, pourpoint de noble, bure de moine, robe de mage, armure…), couleur, pantalon,
+  15 couvre-chefs (tricorne, haut-de-forme, toque, couronne, casque à cornes, chaperon à plume…).
+- **🎒 Équipement** : 17 objets en main (lanterne, torche et bougie qui éclairent la nuit, épée, arc, luth, chope, baguette…)
+  et un compagnon animé (chat noir, chien, poule, crapaud, ou corbeau et chouette sur l'épaule).
+
+Bouton 🎲 pour tirer au hasard. Le personnage est retenu par le navigateur et se modifie à tout moment (**✏ Mon personnage**).
 
 ## Rôles
 
