@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="nuit" cx="50%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#3a2a66"/><stop offset="1" stop-color="#0c0819"/>
+    </radialGradient>
+    <linearGradient id="feu" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ffd24a"/><stop offset="0.5" stop-color="#f07a22"/><stop offset="1" stop-color="#b8261b"/>
+    </linearGradient>
+    <linearGradient id="poil" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9aa0ad"/><stop offset="1" stop-color="#5d6270"/>
+    </linearGradient>
+    <radialGradient id="oeil" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff3a0"/><stop offset="0.6" stop-color="#ffc21a"/><stop offset="1" stop-color="#e07a10"/>
+    </radialGradient>
+    <clipPath id="rond"><circle cx="128" cy="128" r="118"/></clipPath>
+  </defs>
+  <circle cx="128" cy="128" r="122" fill="url(#nuit)"/>
+  <g clip-path="url(#rond)">
+    <circle cx="186" cy="62" r="26" fill="#f4ecd2" opacity="0.9"/>
+    <circle cx="178" cy="56" r="5" fill="#d8cfb0"/><circle cx="194" cy="70" r="4" fill="#d8cfb0"/>
+    <path d="M0 256 L0 200 Q20 150 34 196 Q44 130 70 190 Q84 160 96 214 L160 214 Q172 160 186 190 Q212 130 222 196 Q236 150 256 200 L256 256 Z" fill="url(#feu)"/>
+  </g>
+  <!-- oreilles -->
+  <path d="M58 30 L112 92 L66 128 Z" fill="url(#poil)" stroke="#2a2633" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M198 30 L144 92 L190 128 Z" fill="url(#poil)" stroke="#2a2633" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M66 52 L100 92 L72 114 Z" fill="#4a3346"/>
+  <path d="M190 52 L156 92 L184 114 Z" fill="#4a3346"/>
+  <!-- tête -->
+  <path d="M128 232 L76 186 L48 150 L56 104 L92 92 Q128 80 164 92 L200 104 L208 150 L180 186 Z" fill="url(#poil)" stroke="#2a2633" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M48 150 L28 158 L58 168 L40 184 L78 186 Z" fill="#8a909d" stroke="#2a2633" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M208 150 L228 158 L198 168 L216 184 L178 186 Z" fill="#8a909d" stroke="#2a2633" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M112 90 L128 132 L144 90 Q128 84 112 90 Z" fill="#4f5360"/>
+  <!-- museau -->
+  <path d="M128 232 L98 184 Q128 158 158 184 Z" fill="#ece7dc" stroke="#2a2633" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M84 150 Q104 160 112 184 L98 184 Z" fill="#d9d3c6"/>
+  <path d="M172 150 Q152 160 144 184 L158 184 Z" fill="#d9d3c6"/>
+  <ellipse cx="128" cy="186" rx="15" ry="10" fill="#1b1720"/>
+  <ellipse cx="123" cy="183" rx="4" ry="2.5" fill="#6a6470"/>
+  <!-- yeux -->
+  <g>
+    <circle cx="96" cy="136" r="22" fill="#ffb21a" opacity="0.25"/>
+    <circle cx="160" cy="136" r="22" fill="#ffb21a" opacity="0.25"/>
+    <path d="M76 132 Q94 118 114 136 Q94 150 76 132 Z" fill="url(#oeil)" stroke="#1b1720" stroke-width="4"/>
+    <path d="M180 132 Q162 118 142 136 Q162 150 180 132 Z" fill="url(#oeil)" stroke="#1b1720" stroke-width="4"/>
+    <ellipse cx="96" cy="134" rx="3.5" ry="8" fill="#1b1720"/>
+    <ellipse cx="160" cy="134" rx="3.5" ry="8" fill="#1b1720"/>
+    <path d="M72 120 L114 128" stroke="#2a2633" stroke-width="6" stroke-linecap="round"/>
+    <path d="M184 120 L142 128" stroke="#2a2633" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <circle cx="128" cy="128" r="122" fill="none" stroke="#e8742a" stroke-width="8"/>
+</svg>

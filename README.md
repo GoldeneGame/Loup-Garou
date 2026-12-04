@@ -1,0 +1,106 @@
+# 🐺 La Nuit des Loups — loup-garou en ligne
+
+Jeu de loup-garou pour jouer à plusieurs, hébergé sur le PC de l'hôte (même principe que La Taverne, le JDR).
+Les joueurs n'installent rien : ils ouvrent un lien dans leur navigateur (PC, tablette ou téléphone).
+
+Le village de Cendreval brûle : la scène est entièrement animée (flammes, fumée, braises, étoiles, brume,
+lucioles, yeux des loups dans la forêt, passage du jour à la nuit). Les joueurs sont assis autour du grand feu de camp,
+avec leur personnage qui respire, cligne des yeux et parle quand ils écrivent.
+
+## Lancer une partie
+
+1. Double-clique sur **`LoupGarou.exe`**. Le navigateur s'ouvre tout seul, et la fenêtre noire
+   affiche les adresses, le mot de passe de l'hôte et le lien Internet.
+2. Crée ton personnage, coche **« Je suis l'hôte »** et saisis le mot de passe (`lune` par défaut).
+3. Clique sur **🔗 Inviter** et envoie le lien aux joueurs. Chacun crée son personnage et rejoint le feu de camp.
+4. Règle la partie dans le panneau **🔥 Préparation**, puis **🌙 Lancer la partie**.
+
+Laisse la fenêtre noire ouverte pendant toute la partie : la fermer arrête le serveur.
+Un joueur qui recharge la page ou perd sa connexion retrouve sa place automatiquement.
+
+## Jouer à distance
+
+- **Internet** : au lancement, l'application ouvre un tunnel Cloudflare (gratuit, sans compte). Elle utilise
+  `cloudflared.exe` placé à côté d'elle ; s'il manque, elle le télécharge une seule fois (~60 Mo).
+  Le lien `https://xxxx.trycloudflare.com` s'affiche dans la fenêtre et dans **🔗 Inviter**. Il change à chaque lancement.
+- **Même Wi-Fi** : l'adresse « Réseau local » (ex. `http://192.168.1.20:3001`).
+  Windows peut demander d'autoriser le programme dans le pare-feu : accepte pour les réseaux privés.
+
+## Personnages
+
+Peau, yeux, coiffure (8), couleur de cheveux, barbe, couvre-chef (capuche, paille, bonnet, béret, couronne de fleurs,
+chapeau pointu, casque…), tenue (tunique, robe, tablier, manteau, cape, armure) et sa couleur, objet à la main
+(lanterne et torche qui éclairent la nuit, fourche, bâton, hache, panier, grimoire). Bouton 🎲 pour tirer au hasard.
+Le personnage est retenu par le navigateur et se modifie à tout moment (**✏ Mon personnage**).
+
+## Rôles
+
+| | Rôle | Pouvoir |
+|---|---|---|
+| 🐺 | Loup-Garou | Chaque nuit, la meute choisit une victime (vote + discussion privée). |
+| 🧑‍🌾 | Simple Villageois | Aucun pouvoir : sa parole et son vote. Complète automatiquement le paquet. |
+| 🔮 | Voyante | Chaque nuit, découvre le rôle d'un joueur. |
+| 🧪 | Sorcière | Une potion de vie (sauver la victime des loups) et une potion de mort. |
+| 🏹 | Chasseur | En mourant, emporte un joueur avec lui. |
+| 💘 | Cupidon | La première nuit, lie deux amoureux : si l'un meurt, l'autre meurt de chagrin. |
+| 👧 | Petite Fille | Peut espionner les loups (leurs messages anonymes et leurs cibles), au risque d'être repérée. |
+| 🃏 | Voleur | Deux cartes de plus au centre ; la première nuit, il peut échanger la sienne. |
+| 🎖 | Capitaine | (option) Élu le premier jour, sa voix compte double ; en mourant, il désigne son successeur. |
+
+Les rôles sont **tirés au hasard** au lancement. Chacun découvre sa carte (elle se retourne à l'écran), puis
+la retrouve en bas à gauche (clic pour relire son pouvoir, ou la flouter si tu joues en stream).
+
+## Réglages de l'hôte
+
+- **Composition** : nombre de loups, rôles spéciaux présents ; les Simples Villageois complètent.
+  Bouton **⚖ Composition conseillée** selon le nombre de joueurs.
+- **Règles** : élection du Capitaine, révéler le rôle des morts, les morts voient tous les rôles,
+  la Sorcière peut se sauver elle-même, l'hôte joue (sinon il anime et voit tout).
+- **Durées** : temps par rôle la nuit, durée du débat, durée du vote, risque de la Petite Fille.
+- Pendant la partie : **⏭ Passer** (étape suivante), **🏠 Arrêter** (retour au feu de camp), et ✕ pour renvoyer un joueur.
+
+Les réglages sont gardés pour la prochaine fois (`data/reglages.json`).
+
+## Déroulement
+
+Nuit : Voleur et Cupidon (1re nuit), Amoureux, Voyante, Loups-Garous (+ Petite Fille), Sorcière.
+Jour : annonce des morts, derniers mots du Chasseur ou du Capitaine, élection du Capitaine,
+débat (le vote commence quand tout le monde est prêt ou à la fin du temps), vote (flèches visibles par tous), verdict.
+
+Un rôle mort ou resté au centre est quand même « appelé » la nuit, pour une durée au hasard : impossible de deviner.
+Tout est décidé par le serveur : chaque joueur ne reçoit que ce qu'il a le droit de savoir.
+
+Discussions : 💬 Village (le jour), 🐺 Loups (la nuit, entre loups), 👻 Morts (entre fantômes), 👁 Espionnage (Petite Fille).
+📜 Journal : les événements publics. 📓 Carnet : tes secrets (visions, potions, amoureux…).
+
+## config.json
+
+Créé à côté de l'exe au premier lancement :
+
+```json
+{ "port": 3001, "motDePasseHote": "lune", "tunnelCloudflare": true, "ouvrirNavigateur": true }
+```
+
+## Développement
+
+Serveur en Rust (axum + WebSocket), interface en HTML/Canvas intégrée dans l'exe.
+
+- `cargo run` : lance le serveur ; l'interface (`public/`) est relue à chaque chargement de page.
+- `cargo build --release` : produit `target/release/LoupGarou.exe`, autonome (interface incluse).
+
+Ajouter un rôle : une variante dans `Role` (`src/game.rs`) avec son nom, son étape dans la nuit (`NUIT`) si elle en a une,
+son action dans `game_action` et ce qu'elle voit dans `action_for` ; côté interface, sa fiche dans `public/roles.js`
+et son panneau dans `rendreAction` (`public/app.js`).
+
+## Publier une nouvelle version (Winton)
+
+Le launcher **Winton** installe le jeu et le tient à jour depuis les releases de ce dépôt
+(`GoldeneGame/Loup-Garou`) : bouton « Héberger la partie (hôte) » pour l'hôte, « Rejoindre une partie » pour les joueurs.
+
+1. Fais tes modifications.
+2. Écris un message de commit clair : c'est ce texte que Winton affiche dans la fenêtre « Nouveautés ».
+3. `git push` sur `main`. La GitHub Action **Publier La Nuit des Loups** compile `LoupGarou.exe`
+   et crée la release `v<version>-<numéro>`. Winton la détecte et propose la mise à jour.
+
+Pour changer de numéro de version, modifie `version` dans `Cargo.toml`.
+Les fichiers à côté de l'exe (`config.json`, `data/`, `cloudflared.exe`) ne sont jamais touchés par une mise à jour.

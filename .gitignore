@@ -1,0 +1,5 @@
+target/
+dist/
+data/
+config.json
+cloudflared.exe

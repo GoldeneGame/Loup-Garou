@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Nuit des Loups</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- bandeau du haut -->
+<header id="top" class="hidden">
+  <div id="phase">
+    <div id="phaseTitre">Autour du feu</div>
+    <div id="phaseTexte"></div>
+  </div>
+  <div id="timer" class="hidden">
+    <svg viewBox="0 0 40 40"><circle class="fond" cx="20" cy="20" r="17"/><circle id="timerArc" cx="20" cy="20" r="17"/></svg>
+    <span id="timerTxt"></span>
+  </div>
+  <div id="topBtns">
+    <button id="bInviter" class="hote-seul" title="Inviter des joueurs">🔗 Inviter</button>
+    <button id="bPasser" class="hote-seul hidden" title="Passer à l'étape suivante">⏭ Passer</button>
+    <button id="bArreter" class="hote-seul hidden" title="Arrêter la partie et revenir au feu de camp">🏠 Arrêter</button>
+    <button id="bHote" title="Se connecter comme hôte">👑</button>
+    <button id="bPerso" title="Modifier mon personnage">✏ Mon personnage</button>
+    <button id="bSon" title="Son">🔊</button>
+  </div>
+</header>
+
+<!-- préparation de la partie -->
+<section id="lobby" class="panneau hidden">
+  <h2>🔥 Préparation</h2>
+  <div id="lobbyJoueurs"></div>
+  <div id="lobbyReglages"></div>
+</section>
+
+<!-- colonne de droite : discussion, journal, carnet -->
+<aside id="side" class="panneau hidden">
+  <nav id="onglets"></nav>
+  <div id="vueChat" class="vue">
+    <div id="messages"></div>
+    <form id="formChat" autocomplete="off">
+      <input id="saisie" maxlength="300" placeholder="Parler au village…">
+      <button>➤</button>
+    </form>
+  </div>
+  <div id="vueJournal" class="vue hidden"></div>
+  <div id="vueCarnet" class="vue hidden"></div>
+</aside>
+
+<!-- ma carte et l'action en cours -->
+<div id="maCarte" class="hidden"></div>
+<div id="action" class="hidden"></div>
+
+<!-- création du personnage -->
+<div id="accueil" class="modal hidden">
+  <div class="boite creation">
+    <h1>🐺 La Nuit des Loups</h1>
+    <p class="sous-titre">Cendreval brûle. Parmi vous se cachent des loups…</p>
+    <div class="creation-corps">
+      <div class="apercu">
+        <canvas id="apercu" width="240" height="280"></canvas>
+        <button id="bHasard" type="button">🎲 Au hasard</button>
+      </div>
+      <div id="options"></div>
+    </div>
+    <form id="formJoin" autocomplete="off">
+      <input id="nom" maxlength="20" placeholder="Nom de ton villageois" required>
+      <label class="check" id="lblHote"><input type="checkbox" id="chkHote"> Je suis l'hôte</label>
+      <input id="mdp" type="password" placeholder="Mot de passe de l'hôte" class="hidden">
+      <button id="bEntrer" class="principal">Entrer dans le village</button>
+    </form>
+    <p id="erreurJoin" class="erreur"></p>
+  </div>
+</div>
+
+<!-- invitation -->
+<div id="invite" class="modal hidden">
+  <div class="boite">
+    <h2>🔗 Inviter des joueurs</h2>
+    <p>Envoie ce lien aux joueurs : ils l'ouvrent dans leur navigateur, rien à installer.</p>
+    <div id="liens"></div>
+    <button class="fermer principal">Fermer</button>
+  </div>
+</div>
+
+<!-- révélation de la carte -->
+<div id="reveal" class="overlay hidden">
+  <div class="carte3d"><div class="carte-int">
+    <div class="face dos"><span>🐺</span><em>Cendreval</em></div>
+    <div class="face avant" id="revealAvant"></div>
+  </div></div>
+  <p class="indice">Ne montre ta carte à personne…</p>
+</div>
+
+<!-- fin de partie -->
+<div id="fin" class="overlay hidden"><div class="boite" id="finBoite"></div></div>
+
+<div id="toast"></div>
+
+<script src="roles.js"></script>
+<script src="avatar.js"></script>
+<script src="village.js"></script>
+<script src="sound.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
