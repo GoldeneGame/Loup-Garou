@@ -1,10 +1,11 @@
 # 🐺 La Nuit des Loups — loup-garou en ligne
 
 Jeu de loup-garou pour jouer à plusieurs, hébergé sur le PC de l'hôte (même principe que La Taverne, le JDR).
-Les joueurs n'installent rien : ils ouvrent un lien dans leur navigateur (PC, tablette ou téléphone).
+Le jeu s'ouvre dans sa propre fenêtre. Les joueurs qui ont le launcher Winton cliquent sur « Rejoindre une partie » et collent le lien de l'hôte :
+la partie s'ouvre aussi dans la fenêtre du jeu. Les autres (tablette, téléphone…) ouvrent simplement le lien dans leur navigateur.
 
 Le village de Winton, vu d'un peu au-dessus, remplit tout l'écran : ruelles pavées, maisons à colombages jusqu'au rempart,
-une église face à la grand-place, des tonneaux et charrettes dans les ruelles ; un panneau de bois à son nom, éclairé par une lanterne, se dresse à l'entrée. Il est intact au début ;
+la mairie de Winton et son beffroi face à la grand-place, des tonneaux et charrettes dans les ruelles ; un panneau de bois à son nom, éclairé par une lanterne, se dresse à l'entrée. Il est intact au début ;
 à chaque innocent qui meurt, une maison de plus prend feu, d'un côté puis de l'autre. La scène est entièrement animée
 (flammes, fumée, braises, étoiles, brume, lucioles, yeux des loups dans la forêt, passage du jour à la nuit).
 À la tombée de la nuit, chaque villageois rentre dormir dans sa maison (on clique alors sur la maison pour le désigner) ;
@@ -14,20 +15,21 @@ avec leur personnage qui respire, cligne des yeux et parle quand ils écrivent.
 
 ## Lancer une partie
 
-1. Double-clique sur **`LoupGarou.exe`**. Le navigateur s'ouvre tout seul, et la fenêtre noire
-   affiche les adresses, le mot de passe de l'hôte et le lien Internet.
-2. Crée ton personnage, coche **« Je suis l'hôte »** et saisis le mot de passe (`lune` par défaut).
+1. Double-clique sur **`LoupGarou.exe`** (ou « Héberger la partie » dans Winton). La fenêtre du jeu s'ouvre.
+2. Crée ton personnage : dans cette fenêtre, tu es reconnu comme hôte sans saisir de mot de passe.
 3. Clique sur **🔗 Inviter** et envoie le lien aux joueurs. Chacun crée son personnage et rejoint la place du village.
 4. Règle la partie dans le panneau **🔥 Préparation**, puis **🌙 Lancer la partie**.
 
-Laisse la fenêtre noire ouverte pendant toute la partie : la fermer arrête le serveur.
+Laisse la fenêtre du jeu ouverte pendant toute la partie : la fermer arrête le serveur.
+Ton personnage et tes objectifs sont gardés dans `%APPDATA%\LoupGarou` : ils te suivent d'une partie à l'autre, même quand le lien change.
+Pour rejoindre sans Winton : `LoupGarou.exe --rejoindre https://xxxx.trycloudflare.com`.
 Un joueur qui recharge la page ou perd sa connexion retrouve sa place automatiquement.
 
 ## Jouer à distance
 
 - **Internet** : au lancement, l'application ouvre un tunnel Cloudflare (gratuit, sans compte). Elle utilise
   `cloudflared.exe` placé à côté d'elle ; s'il manque, elle le télécharge une seule fois (~60 Mo).
-  Le lien `https://xxxx.trycloudflare.com` s'affiche dans la fenêtre et dans **🔗 Inviter**. Il change à chaque lancement.
+  Le lien `https://xxxx.trycloudflare.com` s'affiche dans **🔗 Inviter**. Il change à chaque lancement.
 - **Même Wi-Fi** : l'adresse « Réseau local » (ex. `http://192.168.1.20:3001`).
   Windows peut demander d'autoriser le programme dans le pare-feu : accepte pour les réseaux privés.
 
@@ -106,8 +108,12 @@ Discussions : 💬 Village (le jour), 🐺 Loups (la nuit, entre loups), 👻 Mo
 Créé à côté de l'exe au premier lancement :
 
 ```json
-{ "port": 3001, "motDePasseHote": "lune", "tunnelCloudflare": true, "ouvrirNavigateur": true }
+{ "port": 3001, "motDePasseHote": "lune", "tunnelCloudflare": true, "ouvrirNavigateur": true, "fenetreDeJeu": true }
 ```
+
+Avec `"fenetreDeJeu": false`, l'ancien fonctionnement revient : une fenêtre noire affiche les adresses et le mot de passe,
+et le jeu s'ouvre dans le navigateur. La fenêtre de jeu utilise WebView2 (fourni avec Windows 10 et 11) ;
+s'il manque, le jeu se rabat tout seul sur le navigateur.
 
 ## Développement
 

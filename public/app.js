@@ -846,6 +846,11 @@ function ouvrirCreation(edition) {
   $('#nom').disabled = edition;
   $('#lblHote').classList.toggle('hidden', edition);
   $('#mdp').classList.toggle('hidden', edition || !$('#chkHote').checked);
+  if (window.__lgHote) {
+    // fenêtre de jeu de l'hôte (lancée depuis Winton) : il est reconnu sans saisir le mot de passe
+    $('#chkHote').checked = true; $('#mdp').value = window.__lgHote;
+    $('#lblHote').classList.add('hidden'); $('#mdp').classList.add('hidden');
+  }
   $('#bEntrer').textContent = edition ? 'Enregistrer' : 'Entrer dans le village';
   $('#erreurJoin').textContent = '';
   rendreOptions();

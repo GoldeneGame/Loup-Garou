@@ -1,9 +1,13 @@
 //! La Nuit des Loups — serveur de loup-garou hébergé sur le PC de l'hôte.
 //!
-//! Même principe que La Taverne (JDR) : on lance l'exe, il ouvre le navigateur, affiche
-//! les adresses (ce PC, réseau local) et crée un lien Internet avec un tunnel Cloudflare.
-//! Les joueurs n'installent rien : ils ouvrent le lien dans leur navigateur.
+//! On lance l'exe : il démarre le serveur, crée un lien Internet avec un tunnel Cloudflare et
+//! ouvre le jeu dans sa propre fenêtre. Les joueurs ouvrent le lien dans leur navigateur, ou dans
+//! la même fenêtre de jeu depuis le launcher Winton (`LoupGarou.exe --rejoindre <lien>`).
 
+// Pas de console noire : le jeu a sa fenêtre ; une console est créée si besoin (mode navigateur).
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod fenetre;
 mod game;
 
 use axum::{
@@ -24,6 +28,8 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
     time::Duration,
 };
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use tokio::{
     io::{AsyncBufReadExt, BufReader},
     sync::mpsc,
@@ -41,18 +47,21 @@ struct Config {
     tunnel: bool,
     #[serde(rename = "ouvrirNavigateur")]
     navigateur: bool,
+    /// Ouvrir le jeu dans sa propre fenêtre plutôt que dans le navigateur.
+    #[serde(rename = "fenetreDeJeu")]
+    fenetre: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { port: 3001, mot_de_passe: "lune".into(), tunnel: true, navigateur: true }
+        Config { port: 3001, mot_de_passe: "lune".into(), tunnel: true, navigateur: true, fenetre: true }
     }
 }
 
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 
 /// Dossier de l'exe (ou du projet pendant `cargo run`) : config.json et data/ y sont rangés.
-fn root() -> &'static PathBuf {
+pub fn root() -> &'static PathBuf {
     ROOT.get_or_init(|| {
         if let Ok(dir) = std::env::var("CARGO_MANIFEST_DIR") {
             return PathBuf::from(dir);
@@ -68,7 +77,7 @@ fn load_config() -> Config {
     let path = root().join("config.json");
     let cfg: Config = std::fs::read_to_string(&path)
         .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
+        .and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok())
         .unwrap_or_default();
     let _ = std::fs::write(&path, serde_json::to_string_pretty(&cfg).unwrap_or_default());
     cfg
@@ -81,7 +90,7 @@ fn settings_path() -> PathBuf {
 fn load_settings() -> Settings {
     let mut s: Settings = std::fs::read_to_string(settings_path())
         .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
+        .and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok())
         .unwrap_or_default();
     s.sanitize();
     s
@@ -184,7 +193,7 @@ async fn find_cloudflared() -> Option<PathBuf> {
     if local.exists() {
         return Some(local);
     }
-    if std::process::Command::new("cloudflared").arg("--version").output().is_ok() {
+    if std::process::Command::new("cloudflared").creation_flags(SANS_FENETRE).arg("--version").output().is_ok() {
         return Some(PathBuf::from("cloudflared"));
     }
     if !cfg!(windows) {
@@ -193,6 +202,7 @@ async fn find_cloudflared() -> Option<PathBuf> {
     println!("  Téléchargement de cloudflared pour le lien Internet (une seule fois, ~60 Mo)…");
     let part = local.with_extension("part");
     let ok = tokio::process::Command::new("curl.exe")
+        .creation_flags(SANS_FENETRE)
         .args(["-L", "-s", "-f", "-o"])
         .arg(&part)
         .arg(CLOUDFLARED_URL)
@@ -217,6 +227,7 @@ async fn tunnel(port: u16, game: Shared) {
     };
     println!("  Ouverture du lien Internet…");
     let child = tokio::process::Command::new(&bin)
+        .creation_flags(SANS_FENETRE)
         .args(["tunnel", "--no-autoupdate", "--url", &format!("http://localhost:{port}")])
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -261,9 +272,102 @@ fn ip_locale() -> Option<String> {
 
 // ------------------------------------------------------------------ démarrage
 
-#[tokio::main]
-async fn main() {
+/// CREATE_NO_WINDOW : les programmes lancés (cloudflared, curl) n'ouvrent pas de console.
+pub const SANS_FENETRE: u32 = 0x0800_0000;
+
+#[cfg(windows)]
+mod systeme {
+    use windows_sys::Win32::{
+        System::{Console::AllocConsole, JobObjects::*, Threading::GetCurrentProcess},
+        UI::WindowsAndMessaging::{MessageBoxW, MB_ICONWARNING, MB_OK},
+    };
+
+    /// Console noire, pour le mode navigateur (elle affiche les adresses et le mot de passe).
+    pub fn console() {
+        unsafe { AllocConsole() };
+    }
+
+    /// Les programmes lancés (cloudflared) sont arrêtés avec le jeu, même s'il est fermé brutalement.
+    pub fn lier_enfants() {
+        unsafe {
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            if job.is_null() {
+                return;
+            }
+            let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            SetInformationJobObject(
+                job,
+                JobObjectExtendedLimitInformation,
+                &info as *const _ as *const _,
+                std::mem::size_of_val(&info) as u32,
+            );
+            AssignProcessToJobObject(job, GetCurrentProcess());
+            // le handle reste ouvert jusqu'à la fin du processus
+        }
+    }
+
+    pub fn message(texte: &str) {
+        let w = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+        let (t, titre) = (w(texte), w("La Nuit des Loups"));
+        unsafe { MessageBoxW(std::ptr::null_mut(), t.as_ptr(), titre.as_ptr(), MB_OK | MB_ICONWARNING) };
+    }
+}
+
+fn main() {
+    #[cfg(windows)]
+    systeme::lier_enfants();
+    let args: Vec<String> = std::env::args().collect();
+
+    // Joueur : `--rejoindre <lien>` ouvre la partie de l'hôte dans la fenêtre de jeu, sans serveur.
+    if let Some(i) = args.iter().position(|a| a == "--rejoindre") {
+        let lien = args.get(i + 1).map(|s| s.trim().to_string()).unwrap_or_default();
+        let bas = lien.to_ascii_lowercase();
+        if !(bas.starts_with("https://") || bas.starts_with("http://")) {
+            systeme::message("Ce lien de partie n'est pas valide : il doit commencer par https:// ou http://.");
+            return;
+        }
+        if let Err(e) = fenetre::ouvrir(&lien, None) {
+            let _ = fenetre::webbrowser(&lien);
+            eprintln!("Fenêtre de jeu impossible ({e}) : ouverture dans le navigateur.");
+        }
+        return;
+    }
+
     let cfg = load_config();
+    let en_fenetre = cfg.navigateur && cfg.fenetre;
+    if !en_fenetre {
+        systeme::console();
+    }
+    let rt = tokio::runtime::Runtime::new().expect("impossible de démarrer tokio");
+    if !en_fenetre {
+        rt.block_on(serveur(cfg, None));
+        return;
+    }
+
+    // Le serveur tourne en arrière-plan ; la fenêtre de jeu occupe le fil principal.
+    let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
+    let mdp = cfg.mot_de_passe.clone();
+    let fil = std::thread::spawn(move || rt.block_on(serveur(cfg, Some(tx))));
+    match rx.recv() {
+        Ok(Ok(url)) => {
+            if let Err(e) = fenetre::ouvrir(&url, Some(&mdp)) {
+                // pas de WebView2 : retour à l'ancien fonctionnement, console + navigateur
+                systeme::console();
+                println!("\n  (Fenêtre de jeu impossible : {e}. Ouverture dans le navigateur.)");
+                println!("  Adresse : {url}   ·   mot de passe hôte : {mdp}");
+                println!("  Laisse cette fenêtre ouverte pendant la partie (la fermer arrête le serveur).\n");
+                let _ = fenetre::webbrowser(&url);
+                let _ = fil.join();
+            }
+        }
+        Ok(Err(e)) => systeme::message(&e),
+        Err(_) => {}
+    }
+}
+
+/// Démarre le serveur. `pret` reçoit l'adresse locale dès qu'il écoute (ou l'erreur), pour la fenêtre.
+async fn serveur(cfg: Config, pret: Option<std::sync::mpsc::Sender<Result<String, String>>>) {
     let game: Shared = Arc::new(Mutex::new(Game::new(cfg.mot_de_passe.clone(), load_settings())));
 
     let app = Router::new()
@@ -275,8 +379,16 @@ async fn main() {
     let listener = match tokio::net::TcpListener::bind(("0.0.0.0", cfg.port)).await {
         Ok(l) => l,
         Err(e) => {
-            println!("\n  Le port {} est déjà utilisé ({e}) : La Nuit des Loups est peut-être déjà ouverte.", cfg.port);
-            println!("  Ferme l'autre fenêtre, ou change \"port\" dans config.json.\n");
+            let txt = format!(
+                "Le port {} est déjà utilisé ({e}) : La Nuit des Loups est peut-être déjà ouverte.\n\
+                 Ferme l'autre fenêtre, ou change \"port\" dans config.json.",
+                cfg.port
+            );
+            if let Some(p) = pret {
+                let _ = p.send(Err(txt));
+                return;
+            }
+            println!("\n  {}\n", txt.replace('\n', "\n  "));
             tokio::time::sleep(Duration::from_secs(15)).await;
             std::process::exit(1);
         }
@@ -307,8 +419,14 @@ async fn main() {
         }
     });
 
-    if cfg.navigateur && cfg!(windows) {
-        let _ = std::process::Command::new("cmd").args(["/c", "start", "", &url]).spawn();
+    match pret {
+        Some(p) => {
+            let _ = p.send(Ok(url.clone()));
+        }
+        None if cfg.navigateur => {
+            let _ = fenetre::webbrowser(&url);
+        }
+        None => {}
     }
     if cfg.tunnel {
         tokio::spawn(tunnel(cfg.port, game.clone()));

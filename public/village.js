@@ -27,7 +27,7 @@ let houses = [], trees = [], stars = [], hills = [], hills2 = [], eyes = [], fli
   let sprites = {};
   let lightCv, lctx, burning = 0;
 let pave = null, paveCle = '', braseros = [], etals = [];
-let place = null, sol = null, eglise = null, decor = [], tours = [];
+let place = null, sol = null, mairie = null, decor = [], tours = [];
   // Vue plongeante : l'horizon est haut, le puits au milieu de la place.
   const HOR = 0.30, FEU = 0.62;
 
@@ -70,7 +70,7 @@ let place = null, sol = null, eglise = null, decor = [], tours = [];
     return Math.min(1.6, 0.8 + ((f - HOR - 0.135) / 0.25) * 0.7);
   }
 
-  /** Le village entier : la place au centre, des maisons tout autour jusqu'aux bords, l'église, le rempart. */
+  /** Le village entier : la place au centre, des maisons tout autour jusqu'aux bords, la mairie, le rempart. */
   function buildHouses() {
     const L = focusL, span = Math.max(400, (focusR || W) - focusL);
     const cx = L + span / 2, cy = H * FEU;
@@ -81,8 +81,8 @@ let place = null, sol = null, eglise = null, decor = [], tours = [];
     maisonJ.clear();
     // le panneau à l'entrée du village, côté gauche de la place
     panneau = { x: L + span * 0.07 + 50 * S, y: H * (HOR + 0.2), sc: S * 0.95 };
-    // l'église, face à la place
-    eglise = { x: cx + span * 0.02, y: cy - ry + 6 * S };
+    // la mairie, face à la place
+    mairie = { x: cx + span * 0.02, y: cy - ry + 6 * S };
     const libre = (x, y, w, hTot) => {
       const dy = (y - cy) / ry;
       // pas sur la place, ni devant elle
@@ -94,7 +94,7 @@ let place = null, sol = null, eglise = null, decor = [], tours = [];
         if (y - hTot < cy + ry && bord < rx * 0.5) return false;
       }
       if (Math.abs(x - panneau.x) < 110 * S && Math.abs(y - panneau.y) < 90 * S) return false;
-      if (Math.abs(x - eglise.x) < 150 * S + w * 0.5 && y > eglise.y - 70 * S && y < eglise.y + 50 * S) return false;
+      if (Math.abs(x - mairie.x) < 150 * S + w * 0.5 && y > mairie.y - 70 * S && y < mairie.y + 50 * S) return false;
       return true;
     };
     let k = 0;
@@ -386,44 +386,93 @@ let place = null, sol = null, eglise = null, decor = [], tours = [];
     }
   }
 
-  /** L'église et son clocher, face à la place. */
-  function drawEglise() {
-    const { x, y } = eglise, n = nightT;
+  /** La mairie de Winton, face à la place : halle à arcades, étage à colombages, beffroi à horloge. */
+  function drawMairie() {
+    const { x, y } = mairie, n = nightT;
     const c = (hex) => shade(hex, -n * 0.5);
+    const lueur = (a) => `rgba(255,${200 + Math.sin(T * 2.5) * 15 | 0},120,${a})`;
     ctx.save(); ctx.translate(x, y); ctx.scale(S, S);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, 2, 120, 10, 0, 0, 7); ctx.fill();
-    // nef
-    ctx.fillStyle = c('#a39883'); ctx.fillRect(-60, -78, 130, 78);
-    ctx.fillStyle = c('#8d8270'); for (let i = 0; i < 6; i++) ctx.fillRect(-60, -78 + i * 13, 130, 1.2);
-    ctx.fillStyle = c('#5a4a44'); ctx.beginPath(); ctx.moveTo(-68, -76); ctx.lineTo(5, -128); ctx.lineTo(78, -76); ctx.fill();
-    // contreforts
-    ctx.fillStyle = c('#8d8270'); for (const bx of [-60, -12, 36, 66]) ctx.fillRect(bx - 3, -50, 8, 50);
-    // rosace
-    const rose = n > 0.2 ? `rgba(255,${190 + Math.sin(T * 3) * 20 | 0},110,${0.5 + n * 0.5})` : c('#3a4a7a');
-    ctx.fillStyle = c('#6e6252'); ctx.beginPath(); ctx.arc(5, -95, 13, 0, 7); ctx.fill();
-    ctx.fillStyle = rose; ctx.beginPath(); ctx.arc(5, -95, 10, 0, 7); ctx.fill();
-    ctx.strokeStyle = c('#4a3e34'); ctx.lineWidth = 1.2;
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(5, -95); ctx.lineTo(5 + Math.cos(a) * 10, -95 + Math.sin(a) * 10); ctx.stroke(); }
-    // vitraux de la nef
-    for (const vx of [-36, 12, 48]) {
-      ctx.fillStyle = n > 0.2 ? `rgba(255,200,120,${0.4 + n * 0.5})` : c('#3a4a7a');
-      ctx.beginPath(); ctx.roundRect(vx - 5, -64, 10, 24, [5, 5, 0, 0]); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, 3, 125, 11, 0, 0, 7); ctx.fill();
+    // marches
+    ctx.fillStyle = c('#8d8270'); ctx.fillRect(-22, -3, 44, 5);
+    ctx.fillStyle = c('#9e937f'); ctx.fillRect(-17, -7, 34, 4);
+    // rez-de-chaussée : halle de pierre à arcades
+    ctx.fillStyle = c('#a39883'); ctx.fillRect(-88, -44, 176, 44);
+    ctx.fillStyle = c('#8d8270'); for (let i = 1; i < 4; i++) ctx.fillRect(-88, -44 + i * 11, 176, 1.2);
+    for (const ax of [-64, -32, 0, 32, 64]) {
+      ctx.fillStyle = c('#2a2018'); ctx.beginPath(); ctx.roundRect(ax - 11, -36, 22, 36, [11, 11, 0, 0]); ctx.fill();
+      if (n > 0.2) { ctx.fillStyle = lueur(0.15 + n * 0.25); ctx.beginPath(); ctx.roundRect(ax - 11, -36, 22, 36, [11, 11, 0, 0]); ctx.fill(); }
+      ctx.strokeStyle = c('#6e6252'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ax, -25, 12, Math.PI, 0); ctx.stroke();
     }
-    // portail
-    ctx.fillStyle = c('#3a2614'); ctx.beginPath(); ctx.roundRect(-6, -34, 22, 34, [11, 11, 0, 0]); ctx.fill();
-    ctx.strokeStyle = c('#6e6252'); ctx.lineWidth = 2; ctx.stroke();
-    // clocher
-    ctx.fillStyle = c('#988c78'); ctx.fillRect(-100, -150, 42, 150);
-    ctx.fillStyle = c('#857a68'); ctx.fillRect(-100, -150, 10, 150);
-    ctx.fillStyle = c('#1d1814'); ctx.beginPath(); ctx.roundRect(-88, -136, 18, 26, [9, 9, 0, 0]); ctx.fill();
-    // la cloche se balance
-    const bal = Math.sin(T * 1.2) * 0.15;
-    ctx.save(); ctx.translate(-79, -132); ctx.rotate(bal);
+    // porte de la salle du conseil, sous l'arcade centrale
+    ctx.fillStyle = c('#5a3a1f'); ctx.beginPath(); ctx.roundRect(-8, -24, 16, 24, [8, 8, 0, 0]); ctx.fill();
+    ctx.fillStyle = c('#c9a24a'); ctx.beginPath(); ctx.arc(4, -11, 1.4, 0, 7); ctx.fill();
+    // étage à colombages, en encorbellement
+    ctx.fillStyle = c('#5a3a1f'); ctx.fillRect(-94, -48, 188, 5);
+    ctx.fillStyle = c('#e3d3a8'); ctx.fillRect(-92, -98, 184, 50);
+    ctx.strokeStyle = c('#5a3a1f'); ctx.lineWidth = 3.5;
+    ctx.strokeRect(-92, -98, 184, 50);
+    for (let bx = -92; bx <= 92; bx += 23) { ctx.beginPath(); ctx.moveTo(bx, -98); ctx.lineTo(bx, -48); ctx.stroke(); }
+    ctx.lineWidth = 2.5;
+    for (let bx = -92; bx < 92; bx += 46) { ctx.beginPath(); ctx.moveTo(bx, -48); ctx.lineTo(bx + 23, -73); ctx.moveTo(bx + 46, -48); ctx.lineTo(bx + 23, -73); ctx.stroke(); }
+    // fenêtres à meneaux
+    for (const fx of [-69, -23, 23, 69]) {
+      ctx.fillStyle = n > 0.2 ? lueur(0.5 + n * 0.45) : c('#3a4a6a');
+      ctx.beginPath(); ctx.roundRect(fx - 8, -92, 16, 18, [3, 3, 0, 0]); ctx.fill();
+      ctx.strokeStyle = c('#3d2814'); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(fx, -92); ctx.lineTo(fx, -74); ctx.moveTo(fx - 8, -83); ctx.lineTo(fx + 8, -83); ctx.stroke();
+    }
+    // balcon d'honneur et blason de Winton
+    ctx.fillStyle = c('#5a3a1f'); ctx.fillRect(-20, -54, 40, 4);
+    ctx.strokeStyle = c('#5a3a1f'); ctx.lineWidth = 1.5;
+    for (let bx = -18; bx <= 18; bx += 6) { ctx.beginPath(); ctx.moveTo(bx, -54); ctx.lineTo(bx, -62); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(-20, -62); ctx.lineTo(20, -62); ctx.stroke();
+    ctx.fillStyle = c('#8a1f1f'); ctx.beginPath(); ctx.moveTo(-8, -72); ctx.lineTo(8, -72); ctx.lineTo(8, -63); ctx.quadraticCurveTo(0, -56, -8, -63); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c('#e0b84a'); ctx.beginPath(); ctx.moveTo(0, -70); ctx.lineTo(3, -66); ctx.lineTo(0, -61); ctx.lineTo(-3, -66); ctx.closePath(); ctx.fill();
+    // bannières aux couleurs de Winton, agitées par le vent
+    for (const bx of [-80, 80]) {
+      const v = Math.sin(T * 1.6 + bx) * 2;
+      ctx.fillStyle = c('#8a1f1f'); ctx.beginPath();
+      ctx.moveTo(bx - 6, -96); ctx.lineTo(bx + 6, -96); ctx.lineTo(bx + 6 + v, -60); ctx.lineTo(bx + v, -66); ctx.lineTo(bx - 6 + v, -60); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c('#e0b84a'); ctx.fillRect(bx - 6, -92, 12, 3);
+    }
+    // toit d'ardoise et lucarnes
+    ctx.fillStyle = c('#4a4450'); ctx.beginPath(); ctx.moveTo(-104, -96); ctx.lineTo(-70, -142); ctx.lineTo(70, -142); ctx.lineTo(104, -96); ctx.fill();
+    ctx.strokeStyle = c('#3a3440'); ctx.lineWidth = 1;
+    for (let i = 1; i < 5; i++) { const yy = -96 - i * 9.2, dx = 104 - i * 6.8; ctx.beginPath(); ctx.moveTo(-dx, yy); ctx.lineTo(dx, yy); ctx.stroke(); }
+    for (const lx of [-55, 55]) {
+      ctx.fillStyle = c('#e3d3a8'); ctx.fillRect(lx - 8, -124, 16, 16);
+      ctx.fillStyle = n > 0.2 ? lueur(0.4 + n * 0.4) : c('#3a4a6a'); ctx.fillRect(lx - 5, -120, 10, 10);
+      ctx.fillStyle = c('#4a4450'); ctx.beginPath(); ctx.moveTo(lx - 11, -123); ctx.lineTo(lx, -134); ctx.lineTo(lx + 11, -123); ctx.fill();
+    }
+    // beffroi
+    ctx.fillStyle = c('#988c78'); ctx.fillRect(-20, -196, 40, 56);
+    ctx.fillStyle = c('#857a68'); ctx.fillRect(-20, -196, 7, 56);
+    // horloge
+    ctx.fillStyle = c('#6e6252'); ctx.beginPath(); ctx.arc(0, -162, 13, 0, 7); ctx.fill();
+    ctx.fillStyle = n > 0.2 ? lueur(0.55 + n * 0.4) : c('#efe6cc'); ctx.beginPath(); ctx.arc(0, -162, 10.5, 0, 7); ctx.fill();
+    ctx.fillStyle = c('#2a2018');
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ctx.fillRect(Math.cos(a) * 8.5 - 0.7, -162 + Math.sin(a) * 8.5 - 0.7, 1.4, 1.4); }
+    ctx.strokeStyle = c('#2a2018'); ctx.lineCap = 'round';
+    const aM = T * 0.25, aH = T * 0.25 / 12;
+    ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, -162); ctx.lineTo(Math.sin(aH) * 5.5, -162 - Math.cos(aH) * 5.5); ctx.stroke();
+    ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(0, -162); ctx.lineTo(Math.sin(aM) * 8, -162 - Math.cos(aM) * 8); ctx.stroke();
+    ctx.lineCap = 'butt';
+    // chambre des cloches, la cloche se balance
+    ctx.fillStyle = c('#8d8270'); ctx.fillRect(-24, -200, 48, 5);
+    ctx.fillStyle = c('#988c78'); ctx.fillRect(-18, -228, 36, 28);
+    ctx.fillStyle = c('#1d1814'); ctx.beginPath(); ctx.roundRect(-11, -224, 22, 22, [11, 11, 0, 0]); ctx.fill();
+    ctx.save(); ctx.translate(0, -221); ctx.rotate(Math.sin(T * 1.2) * 0.15);
     ctx.fillStyle = c('#b58a2a'); ctx.beginPath(); ctx.moveTo(-6, 14); ctx.quadraticCurveTo(-6, 2, 0, 1); ctx.quadraticCurveTo(6, 2, 6, 14); ctx.closePath(); ctx.fill();
     ctx.restore();
-    ctx.fillStyle = c('#4a3e3a'); ctx.beginPath(); ctx.moveTo(-106, -150); ctx.lineTo(-79, -222); ctx.lineTo(-52, -150); ctx.fill();
-    ctx.strokeStyle = c('#c9a24a'); ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(-79, -222); ctx.lineTo(-79, -240); ctx.moveTo(-86, -233); ctx.lineTo(-72, -233); ctx.stroke();
+    // créneaux, flèche et girouette
+    ctx.fillStyle = c('#8d8270'); ctx.fillRect(-22, -232, 44, 5);
+    for (let i = -22; i < 22; i += 11) ctx.fillRect(i, -239, 6, 7);
+    ctx.fillStyle = c('#4a4450'); ctx.beginPath(); ctx.moveTo(-15, -232); ctx.lineTo(0, -282); ctx.lineTo(15, -232); ctx.fill();
+    ctx.strokeStyle = c('#c9a24a'); ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(0, -282); ctx.lineTo(0, -298); ctx.stroke();
+    const fl = Math.sin(T * 2) * 2;
+    ctx.fillStyle = c('#8a1f1f'); ctx.beginPath(); ctx.moveTo(0, -298); ctx.lineTo(16, -295 + fl); ctx.lineTo(0, -290); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
 
@@ -1011,7 +1060,7 @@ let place = null, sol = null, eglise = null, decor = [], tours = [];
       if (h.fire) hole(h.x, h.y - h.h, h.w * 1.6 * (0.9 + Math.sin(T * 6 + h.seed) * 0.08), 0.85 * h.fireAmt);
       else if (h.win) hole(h.x, h.y - h.h * 0.6, h.w * 0.6, 0.4);
     }
-    if (eglise) hole(eglise.x, eglise.y - 80 * S, 110 * S, 0.5);
+    if (mairie) hole(mairie.x, mairie.y - 90 * S, 130 * S, 0.5);
     if (panneau) hole(panneau.x + 30 * panneau.sc, panneau.y - 62 * panneau.sc, 120 * S, 0.65);
     for (const p of players) {
       if (p.alive && p.avatar && (['lanterne', 'torche', 'bougie', 'boule'].includes(p.avatar.accessoire) || ['feufollet'].includes(p.avatar.compagnon) || p.avatar.chapeau === 'aureole')) hole(p.x, p.y - 30 * p.sc, 90 * p.sc, 0.7);
@@ -1081,7 +1130,7 @@ let place = null, sol = null, eglise = null, decor = [], tours = [];
       ...houses.map((h) => [h.y, () => drawHouse(h)]),
       ...players.map((p) => [p.y, () => drawPlayer(p)]),
       [fc.y, drawPuits],
-      ...(eglise ? [[eglise.y, drawEglise]] : []),
+      ...(mairie ? [[mairie.y, drawMairie]] : []),
       ...decor.map((d) => [d.y, () => drawDecor(d)]),
       ...braseros.map((b) => [b.y, () => drawBrasero(b)]),
       ...etals.map((e) => [e.y, () => drawEtal(e)]),
