@@ -79,7 +79,7 @@ function etat(st) {
 
 function quandPhaseChange(avant, apres) {
   const nuit = PHASES[apres]?.nuit;
-  Sound.nuit(nuit);
+  Sound.ambiance(apres === 'vote' ? 'vote' : nuit ? 'nuit' : 'jour');
   if (apres === 'loups') Sound.hurlement();
   if (apres === 'aube') Sound.cloche();
   if (apres === 'voyante' || apres === 'amoureux') Sound.mystere();

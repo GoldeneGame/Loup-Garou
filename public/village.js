@@ -81,8 +81,8 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     maisonJ.clear();
     // le panneau à l'entrée du village, côté gauche de la place
     panneau = { x: L + span * 0.07 + 50 * S, y: H * (HOR + 0.2), sc: S * 0.95 };
-    // la mairie, face à la place
-    mairie = { x: cx + span * 0.02, y: cy - ry + 6 * S };
+    // la mairie, face à la place, dans l'axe du feu
+    mairie = { x: cx, y: cy - ry + 6 * S };
     const libre = (x, y, w, hTot) => {
       const dy = (y - cy) / ry;
       // pas sur la place, ni devant elle
