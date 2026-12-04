@@ -67,7 +67,7 @@ function etat(st) {
   const nouveaux = [...morts].filter((id) => !prevMorts.has(id));
   if (nouveaux.length && ancien) Sound.glas();
   // une maison brûle pour chaque innocent mort (un mort dont le rôle est caché compte aussi : rien n'est trahi)
-  Village.setBurning(S.players.filter((p) => morts.has(p.id) && p.role !== 'loup_garou').length);
+  Village.setBurning(S.players.filter((p) => morts.has(p.id) && !estLoup(p.role)).length);
   prevMorts = morts;
 
   if (!S.action || S.action.kind !== 'cupidon') choixCupidon = [];
@@ -84,7 +84,6 @@ function quandPhaseChange(avant, apres) {
   if (apres === 'voyante' || apres === 'amoureux') Sound.mystere();
   if (apres === 'vote') Sound.coeur();
   if (apres === 'distribution') montrerCarte();
-  if (avant === 'distribution') $('#reveal').classList.add('hidden');
   if (apres === 'fin') { const moi = S.winners?.ids?.includes(meId); Sound.victoire(moi); montrerFin(); }
   if (apres === 'lobby') $('#fin').classList.add('hidden');
   if (apres === 'distribution' || apres === 'lobby') { onglet = 'village'; }
@@ -119,7 +118,8 @@ function rendreBandeau() {
   if (['debat', 'vote'].includes(S.phase)) titre = `Jour ${S.day} — ${ph.titre.toLowerCase()}`;
   if (S.phase === 'loups') titre = `Nuit ${S.night} — les Loups-Garous`;
   if (S.phase === 'chasseur' && S.actor) texte = `${nomDe(S.actor)}, le Chasseur, bande son arc une dernière fois…`;
-  if (S.phase === 'succession' && S.actor) texte = `${nomDe(S.actor)}, le Capitaine, désigne son successeur.`;
+  if (S.phase === 'succession' && S.actor) texte = `${nomDe(S.actor)}, le Maire, désigne son successeur.`;
+  if (S.phase === 'departage' && S.captain) texte = `Égalité ! ${nomDe(S.captain)}, le Maire, a le dernier mot.`;
   if (S.phase === 'verdict' || S.phase === 'aube' || S.phase === 'fin') texte = (S.log.slice(-1)[0]?.t) || texte;
   if (S.phase === 'lobby') texte = `${S.players.length} villageois autour du feu`;
   $('#phaseTitre').textContent = titre;
@@ -188,11 +188,11 @@ function rendreLobby() {
   const cartes = n + (voleur ? 2 : 0);
   const somme = Object.entries(st.roles).reduce((a, [r, c]) => a + (r === 'villageois' ? 0 : c), 0);
   const villageois = cartes - somme;
-  const loups = st.roles.loup_garou || 0;
+  const loups = st.roles.loup_garou || 0, meute = loups + (st.roles.loup_blanc || 0);
   let probleme = '';
   if (n < 3) probleme = 'Il faut au moins 3 joueurs.';
   else if (loups < 1) probleme = 'Il faut au moins un Loup-Garou.';
-  else if (loups * 2 >= n) probleme = 'Trop de loups : moins de la moitié des joueurs.';
+  else if (meute * 2 >= n) probleme = 'Trop de loups : moins de la moitié des joueurs.';
   else if (villageois < 0) probleme = `Trop de rôles : retire-en ${-villageois}.`;
 
   lr.append(el('h3', '', 'Composition'));
@@ -229,7 +229,7 @@ function rendreLobby() {
 
   lr.append(el('h3', '', 'Règles'));
   const opts = [
-    ['capitaine', 'Élire un Capitaine (voix double)'],
+    ['capitaine', 'Élire un Maire (voix double, tranche les égalités)'],
     ['reveler_roles', 'Révéler le rôle des morts'],
     ['morts_voient_tout', 'Les morts voient tous les rôles'],
     ['sorciere_se_sauve', 'La Sorcière peut se sauver elle-même'],
@@ -304,7 +304,7 @@ function miniature(c, av) {
 function canaux() {
   const m = moi(); if (!m) return ['village'];
   const c = ['village'];
-  const loup = m.role === 'loup_garou' && !m.spectator;
+  const loup = estLoup(m.role) && !m.spectator;
   if (enPartie() && (loup || m.omniscient)) c.push('loups');
   if (enPartie() && m.role === 'petite_fille' && !m.spectator) c.push('espion');
   if (enPartie() && (!m.alive || m.spectator)) c.push('morts');
@@ -336,7 +336,7 @@ function peutEcrire(ch) {
   const libre = ['lobby', 'fin'].includes(S.phase);
   const nuit = PHASES[S.phase]?.nuit && !libre;
   if (ch === 'village') return libre || (m.spectator && m.host) || (m.alive && !m.spectator && !nuit);
-  if (ch === 'loups') return !libre && m.alive && m.role === 'loup_garou' && !m.spectator && nuit;
+  if (ch === 'loups') return !libre && m.alive && estLoup(m.role) && !m.spectator && nuit;
   if (ch === 'morts') return !libre && (!m.alive || m.spectator);
   return false;
 }
@@ -418,8 +418,8 @@ function rendreCarte() {
   c.classList.toggle('cachee', carteCachee);
   c.classList.toggle('mort', !m.alive);
   c.style.setProperty('--glow', r.couleur + '88');
-  c.innerHTML = `<div class="emoji">${r.emoji}</div><div class="nom">${r.nom}</div>
-    <div class="camp">${m.alive ? (r.camp === 'loups' ? 'Camp des loups' : 'Camp du village') : '✝ Mort·e'}</div>
+  c.innerHTML = `<div class="emoji">${cachet(m.role, 64)}</div><div class="nom">${r.nom}</div>
+    <div class="camp">${m.alive ? CAMPS[r.camp] : '✝ Mort·e'}</div>
     <div class="desc">${r.desc}<br><br><b>But :</b> ${r.but}${m.lover ? `<br><br>💘 Amoureux·se de <b>${esc(nomDe(m.lover))}</b>` : ''}
     <br><br><a href="#" id="lienCacher">${carteCachee ? '👁 Montrer ma carte' : '🙈 Cacher ma carte (stream)'}</a></div>`;
   const lien = c.querySelector('#lienCacher');
@@ -427,19 +427,53 @@ function rendreCarte() {
 }
 $('#maCarte').onclick = () => $('#maCarte').classList.toggle('ouverte');
 
+/** Le parchemin du destin : il se déroule, le cachet de cire s'y imprime, puis il part en fumée. */
 function montrerCarte() {
   const m = moi();
   if (!m || !m.role) return;
   const r = ROLES[m.role];
-  const av = $('#revealAvant');
-  av.style.setProperty('--c', r.couleur);
-  av.innerHTML = `<div class="emoji">${r.emoji}</div><div class="nom">${r.nom}</div>
-    <div class="camp">${r.camp === 'loups' ? 'Camp des loups' : 'Camp du village'}</div><div class="desc">${r.desc}</div>`;
-  const rv = $('#reveal');
-  rv.classList.remove('hidden', 'retournee');
-  setTimeout(() => rv.classList.add('retournee'), 900);
+  $('#pSceau').innerHTML = cachet(m.role, 190);
+  $('#pNom').textContent = r.nom;
+  $('#pCamp').textContent = CAMPS[r.camp];
+  $('#pDesc').textContent = r.desc;
+  $('#pBut').innerHTML = `<b>Ton but :</b> ${esc(r.but)}`;
+  const rv = $('#reveal'), p = $('#parchemin');
+  rv.querySelectorAll('.fumee, .braise').forEach((e) => e.remove());
+  rv.classList.remove('hidden', 'part');
+  p.classList.remove('deroule', 'scelle', 'brule');
+  void p.offsetWidth;
+  p.classList.add('deroule');
+  setTimeout(() => p.classList.add('scelle'), 1100);
+  $('#pOk').disabled = false;
 }
-$('#reveal').onclick = () => $('#reveal').classList.add('hidden');
+
+$('#pOk').onclick = () => {
+  const rv = $('#reveal'), p = $('#parchemin');
+  if (p.classList.contains('brule')) return;
+  $('#pOk').disabled = true;
+  envoyer({ type: 'role_vu' });
+  p.classList.add('brule');
+  const box = p.getBoundingClientRect();
+  const DUREE = 1900;
+  const t0 = performance.now();
+  // fumée et braises qui suivent le front de flammes (du coin bas-droit vers le coin haut-gauche)
+  const tic = setInterval(() => {
+    const k = (performance.now() - t0) / DUREE;
+    if (k > 1.15) { clearInterval(tic); return; }
+    for (let i = 0; i < 4; i++) {
+      const x = box.left + box.width * (1.02 - k * 1.1 + (Math.random() - 0.5) * 0.45);
+      const y = box.top + box.height * (1.02 - k * 1.1 + (Math.random() - 0.5) * 0.9);
+      const f = el('div', Math.random() < 0.72 ? 'fumee' : 'braise');
+      f.style.left = x + 'px'; f.style.top = y + 'px';
+      f.style.setProperty('--dx', (Math.random() * 80 - 30) + 'px');
+      f.style.setProperty('--s', (0.6 + Math.random()) + '');
+      rv.append(f);
+      setTimeout(() => f.remove(), 2600);
+    }
+  }, 45);
+  setTimeout(() => rv.classList.add('part'), DUREE);
+  setTimeout(() => { rv.classList.add('hidden'); rv.classList.remove('part'); }, DUREE + 1300);
+};
 
 // ================================================================= action en cours
 
@@ -475,7 +509,7 @@ function rendreAction() {
   } else if (!a) {
     if (m.spectator) { titre = m.omniscient ? "👁 Tu observes la partie (tu vois tous les rôles)" : '👁 Tu observes la partie'; }
     else if (!m.alive) { titre = '👻 Tu es mort·e'; info = 'Tu peux encore parler avec les autres fantômes (onglet 👻 Morts).'; }
-    else if (S.phase === 'distribution') { titre = '🎴 Découvre ta carte'; info = 'Clique sur ta carte en bas à gauche pour relire ton rôle.'; }
+    else if (S.phase === 'distribution') { titre = '📜 Découvre ton destin'; info = 'Lis ton parchemin, puis clique sur « Ok ! ». Ta carte reste en bas à gauche.'; }
     else if (PHASES[S.phase]?.nuit) {
       titre = '💤 Tu dors…';
       info = S.phase === 'voyante' && m.role === 'voyante' ? 'Ta vision est faite. Regarde ton carnet.' : 'Ferme les yeux et attends le lever du jour.';
@@ -525,6 +559,15 @@ function rendreAction() {
       info = (autres.length ? 'La meute : ' + autres.join(' · ') : 'Mettez-vous d\'accord (onglet 🐺 Loups).') ;
       cibleClic = (id) => envoyer({ type: 'loup', target: id === mien ? null : id });
       contenu.push(puces(a.targets, cibleClic, mien ? [mien] : []));
+    } else if (k === 'loup_blanc') {
+      box.classList.add('loups');
+      titre = '🤍 Une proie de choix…';
+      info = 'Tu peux égorger un loup de ta meute, ou épargner tout le monde cette nuit.';
+      cibleClic = (id) => envoyer({ type: 'loup_blanc', target: id });
+      contenu.push(puces(a.targets, cibleClic));
+      const b = el('button', '', '😶 Épargner la meute');
+      b.onclick = () => envoyer({ type: 'loup_blanc', target: null });
+      const bx = el('div', 'boutons'); bx.append(b); contenu.push(bx);
     } else if (k === 'petite_fille') {
       titre = a.spying ? '👁 Tu espionnes les loups…' : '👧 Les loups rôdent…';
       if (a.spying) {
@@ -565,14 +608,20 @@ function rendreAction() {
       contenu.push(puces(a.targets, cibleClic));
     } else if (k === 'succession') {
       titre = '🎖 Désigne ton successeur';
-      info = 'Qui deviendra Capitaine après toi ?';
+      info = 'Qui deviendra Maire après toi ?';
       cibleClic = (id) => envoyer({ type: 'succession', target: id });
       contenu.push(puces(a.targets, cibleClic));
+    } else if (k === 'departage') {
+      titre = '🎖 Égalité : à toi de trancher';
+      info = 'En tant que Maire, tu as le dernier mot. Qui sera exécuté ?'
+        + (a.mine ? ` Sans choix de ta part, ton vote contre <b>${esc(nomDe(a.mine))}</b> tranchera.` : ' Sans choix de ta part, personne ne sera exécuté.');
+      cibleClic = (id) => envoyer({ type: 'departage', target: id });
+      contenu.push(puces(a.targets, cibleClic, a.mine ? [a.mine] : []));
     } else if (k === 'election' || k === 'vote') {
-      titre = k === 'election' ? '🎖 Vote pour le Capitaine' : '⚖ Qui exécuter ?';
+      titre = k === 'election' ? '🎖 Vote pour le Maire' : '⚖ Qui exécuter ?';
       const nb = S.votes.length, vivants = S.players.filter((p) => p.alive && !p.spectator).length;
       info = `${nb}/${vivants} votes. ` + (a.mine ? `Tu votes contre <b>${esc(nomDe(a.mine))}</b>.` : 'Clique sur un villageois.')
-        + (k === 'vote' && S.captain === meId ? ' Ta voix de Capitaine compte double.' : '');
+        + (k === 'vote' && S.captain === meId ? ' Ta voix de Maire compte double.' : '');
       cibleClic = (id) => envoyer({ type: 'vote', target: id === a.mine ? null : id });
       contenu.push(puces(a.targets, cibleClic, a.mine ? [a.mine] : []));
     } else if (k === 'debat') {
@@ -623,7 +672,7 @@ function rendreScene() {
   if (S.votes.length) {
     for (const [v, t] of S.votes) {
       lignes.push([v, t, v === meId ? 'rgba(255,217,138,0.9)' : 'rgba(255,120,90,0.55)']);
-      compte.set(t, (compte.get(t) || 0) + (S.phase === 'vote' && S.captain === v ? 2 : 1));
+      compte.set(t, (compte.get(t) || 0) + (['vote', 'departage'].includes(S.phase) && S.captain === v ? 2 : 1));
     }
   } else if (a && a.kind === 'loups') {
     for (const [w, t] of a.votes) { lignes.push([w, t, 'rgba(255,40,30,0.8)']); compte.set(t, (compte.get(t) || 0) + 1); }
@@ -649,6 +698,7 @@ function montrerFin() {
   const titres = {
     village: ['🏆 Victoire du village !', 'Les loups ont été démasqués. Cendreval peut enfin dormir en paix.'],
     loups: ['🐺 Victoire des Loups-Garous !', 'La meute a dévoré tout le village…'],
+    loup_blanc: ['🤍 Victoire du Loup Blanc !', 'Il a trahi sa meute et dévoré tout le monde : seul survivant, il hurle à la lune.'],
     amoureux: ['💘 Victoire des amoureux !', 'Contre vents et marées, leur amour a triomphé.'],
     personne: ['🕯 Personne ne survit…', 'Le village n\'est plus que cendres.'],
   };

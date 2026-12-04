@@ -60,21 +60,22 @@ const Village = (() => {
   function buildHouses() {
     const L = focusL, span = Math.max(400, (focusR || W) - focusL);
     const cx = L + span / 2, cy = H * FEU;
-    const rx = span * 0.42 + 40 * S, ry = Math.min(rx * 0.55, H * 0.21) + 30 * S;
+    const ryJ = Math.max(Math.min(span * 0.42 * 0.55, H * 0.21), 150 * S);
+    const rx = Math.max(span * 0.42, ryJ * 1.3) + 40 * S, ry = ryJ + 30 * S;
     houses = [];
     const rangees = [[HOR + 0.03, 0.42], [HOR + 0.075, 0.6], [HOR + 0.135, 0.8]];
     let k = 0;
     for (const [fy, sc] of rangees) {
-      const y0 = H * fy, pas = 150 * S * sc;
+      const y0 = H * fy, pas = 340 * S * sc;
       const n = Math.floor(span / pas);
       for (let i = 0; i < n; i++) {
         const w = rand(95, 135) * S * sc;
-        const x = L + (i + 0.5) * (span / n) + rand(-0.2, 0.2) * pas;
-        const y = y0 + rand(-4, 4) * S * sc;
+        const x = L + (i + 0.5) * (span / n) + rand(-0.3, 0.3) * pas;
+        const y = y0 + rand(-10, 10) * S * sc;
         // pas de maison sur la place (là où se tiennent les joueurs)
         const dy = (y - cy) / ry;
         if (Math.abs(dy) < 1 && Math.abs(x - cx) < rx * Math.sqrt(1 - dy * dy) + w * 0.6) continue;
-        if (Math.random() < 0.15) continue;
+        if (Math.random() < 0.25) continue;
         houses.push({
           x, y, w, h: w * rand(0.55, 0.7), roof: w * rand(0.45, 0.6), sc,
           wall: ['#6e5a45', '#7a6650', '#5d4c3b', '#857057'][k % 4], roofCol: ['#4a3826', '#5a4029', '#3f3022', '#6b4a2b'][(k * 3) % 4],
@@ -364,7 +365,10 @@ const Village = (() => {
     const shown = data.filter((p) => !p.spectator);
     const n = shown.length;
     const span = Math.max(300 * S, focusR - focusL);
-    const rx = Math.min(span * 0.42, 140 * S + n * 32 * S), ry = Math.min(rx * 0.55, H * 0.21);
+    let rx = Math.min(span * 0.42, 140 * S + n * 32 * S);
+    const ry = Math.max(Math.min(rx * 0.55, H * 0.21), 150 * S);
+    // assez de place pour que le joueur de devant ne soit pas dans les flammes
+    if (rx < ry * 1.3) rx = ry * 1.3;
     players = shown.map((p, i) => {
       const a = Math.PI / 2 + (i / Math.max(1, n)) * Math.PI * 2 + (n % 2 ? 0 : Math.PI / n);
       const depth = (Math.sin(a) + 1) / 2; // 0 au fond, 1 devant

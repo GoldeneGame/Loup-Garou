@@ -89,11 +89,23 @@
 
 <!-- révélation de la carte -->
 <div id="reveal" class="overlay hidden">
-  <div class="carte3d"><div class="carte-int">
-    <div class="face dos"><span>🐺</span><em>Cendreval</em></div>
-    <div class="face avant" id="revealAvant"></div>
-  </div></div>
-  <p class="indice">Ne montre ta carte à personne…</p>
+  <div class="parchemin" id="parchemin">
+    <div class="rouleau gauche"></div>
+    <div class="feuille">
+      <div class="sceau" id="pSceau"></div>
+      <div class="texte">
+        <div class="surtitre">Par décret du destin, tu seras…</div>
+        <h2 id="pNom"></h2>
+        <div class="camp" id="pCamp"></div>
+        <p id="pDesc"></p>
+        <p class="but" id="pBut"></p>
+        <button class="ok" id="pOk">Ok !</button>
+      </div>
+      <div class="flamme-bord"></div>
+    </div>
+    <div class="rouleau droite"></div>
+  </div>
+  <p class="indice">Ne montre ton parchemin à personne…</p>
 </div>
 
 <!-- fin de partie -->
@@ -102,6 +114,7 @@
 <div id="toast"></div>
 
 <script src="roles.js"></script>
+<script src="cachets.js"></script>
 <script src="avatar.js"></script>
 <script src="village.js"></script>
 <script src="sound.js"></script>

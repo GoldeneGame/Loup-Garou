@@ -123,6 +123,7 @@ fichiers! {
     "index.html" => "text/html; charset=utf-8",
     "style.css" => "text/css; charset=utf-8",
     "roles.js" => "text/javascript; charset=utf-8",
+    "cachets.js" => "text/javascript; charset=utf-8",
     "avatar.js" => "text/javascript; charset=utf-8",
     "village.js" => "text/javascript; charset=utf-8",
     "sound.js" => "text/javascript; charset=utf-8",

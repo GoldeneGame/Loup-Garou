@@ -47,23 +47,26 @@ Bouton 🎲 pour tirer au hasard. Le personnage est retenu par le navigateur et 
 | | Rôle | Pouvoir |
 |---|---|---|
 | 🐺 | Loup-Garou | Chaque nuit, la meute choisit une victime (vote + discussion privée). |
-| 🧑‍🌾 | Simple Villageois | Aucun pouvoir : sa parole et son vote. Complète automatiquement le paquet. |
+| 🤍 | Loup Blanc | Chasse avec la meute, qui le croit des siens, mais joue seul : une nuit sur deux, il peut égorger un loup. Il gagne s'il est le dernier survivant. |
+| 🧑‍🌾 | Wintonien | Aucun pouvoir : sa parole et son vote. Complète automatiquement le paquet. |
 | 🔮 | Voyante | Chaque nuit, découvre le rôle d'un joueur. |
 | 🧪 | Sorcière | Une potion de vie (sauver la victime des loups) et une potion de mort. |
 | 🏹 | Chasseur | En mourant, emporte un joueur avec lui. |
 | 💘 | Cupidon | La première nuit, lie deux amoureux : si l'un meurt, l'autre meurt de chagrin. |
 | 👧 | Petite Fille | Peut espionner les loups (leurs messages anonymes et leurs cibles), au risque d'être repérée. |
 | 🃏 | Voleur | Deux cartes de plus au centre ; la première nuit, il peut échanger la sienne. |
-| 🎖 | Capitaine | (option) Élu le premier jour, sa voix compte double ; en mourant, il désigne son successeur. |
+| 🎖 | Maire | (option) Élu le premier jour, sa voix compte double et il a le dernier mot en cas d'égalité au vote ; en mourant, il désigne son successeur. |
 
-Les rôles sont **tirés au hasard** au lancement. Chacun découvre sa carte (elle se retourne à l'écran), puis
-la retrouve en bas à gauche (clic pour relire son pouvoir, ou la flouter si tu joues en stream).
+Les rôles sont **tirés au hasard** au lancement. Chacun voit se dérouler un parchemin scellé du cachet de cire
+de son rôle, avec sa description et son but ; il clique sur **Ok !** et le parchemin part en fumée.
+La nuit tombe dès que tout le monde a lu le sien (40 s au plus). Le rôle reste ensuite en bas à gauche
+(clic pour relire son pouvoir, ou le flouter si tu joues en stream).
 
 ## Réglages de l'hôte
 
-- **Composition** : nombre de loups, rôles spéciaux présents ; les Simples Villageois complètent.
+- **Composition** : nombre de loups, rôles spéciaux présents ; les Wintoniens complètent.
   Bouton **⚖ Composition conseillée** selon le nombre de joueurs.
-- **Règles** : élection du Capitaine, révéler le rôle des morts, les morts voient tous les rôles,
+- **Règles** : élection du Maire, révéler le rôle des morts, les morts voient tous les rôles,
   la Sorcière peut se sauver elle-même, l'hôte joue (sinon il anime et voit tout).
 - **Durées** : temps par rôle la nuit, durée du débat, durée du vote, risque de la Petite Fille.
 - Pendant la partie : **⏭ Passer** (étape suivante), **🏠 Arrêter** (retour au feu de camp), et ✕ pour renvoyer un joueur.
@@ -72,9 +75,9 @@ Les réglages sont gardés pour la prochaine fois (`data/reglages.json`).
 
 ## Déroulement
 
-Nuit : Voleur et Cupidon (1re nuit), Amoureux, Voyante, Loups-Garous (+ Petite Fille), Sorcière.
-Jour : annonce des morts, derniers mots du Chasseur ou du Capitaine, élection du Capitaine,
-débat (le vote commence quand tout le monde est prêt ou à la fin du temps), vote (flèches visibles par tous), verdict.
+Nuit : Voleur et Cupidon (1re nuit), Amoureux, Voyante, Loups-Garous (+ Petite Fille), Loup Blanc (une nuit sur deux), Sorcière.
+Jour : annonce des morts, derniers mots du Chasseur ou du Maire, élection du Maire,
+débat (le vote commence quand tout le monde est prêt ou à la fin du temps), vote (flèches visibles par tous), départage par le Maire en cas d'égalité, verdict.
 
 Un rôle mort ou resté au centre est quand même « appelé » la nuit, pour une durée au hasard : impossible de deviner.
 Tout est décidé par le serveur : chaque joueur ne reçoit que ce qu'il a le droit de savoir.
@@ -98,7 +101,7 @@ Serveur en Rust (axum + WebSocket), interface en HTML/Canvas intégrée dans l'e
 - `cargo build --release` : produit `target/release/LoupGarou.exe`, autonome (interface incluse).
 
 Ajouter un rôle : une variante dans `Role` (`src/game.rs`) avec son nom, son étape dans la nuit (`NUIT`) si elle en a une,
-son action dans `game_action` et ce qu'elle voit dans `action_for` ; côté interface, sa fiche dans `public/roles.js`
+son action dans `game_action` et ce qu'elle voit dans `action_for` ; côté interface, sa fiche dans `public/roles.js`, son cachet de cire dans `public/cachets.js`
 et son panneau dans `rendreAction` (`public/app.js`).
 
 ## Publier une nouvelle version (Winton)
