@@ -91,6 +91,8 @@ pub struct Settings {
     pub sorciere_se_sauve: bool,
     pub risque_petite_fille: u32,
     pub duree_nuit: u32,
+    /// Temps libre avant le vote : on se promène, puis on s'assied sur un rondin.
+    pub conseil: bool,
     pub duree_debat: u32,
     pub duree_vote: u32,
     pub hote_joue: bool,
@@ -111,6 +113,7 @@ impl Default for Settings {
             sorciere_se_sauve: true,
             risque_petite_fille: 20,
             duree_nuit: 40,
+            conseil: true,
             duree_debat: 180,
             duree_vote: 60,
             hote_joue: true,
@@ -1332,6 +1335,11 @@ impl Game {
     }
 
     fn start_debate(&mut self) {
+        if !self.settings.conseil {
+            // l'hôte a choisi de passer directement au vote
+            self.start_vote();
+            return;
+        }
         // tout le monde se lève : chacun peut se promener, puis revenir s'asseoir sur un rondin
         for p in self.players.iter_mut() {
             p.ready = false;

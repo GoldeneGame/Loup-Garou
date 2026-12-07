@@ -67,8 +67,8 @@ function etat(st) {
   const morts = new Set(S.players.filter((p) => !p.alive && !p.spectator && S.phase !== 'lobby').map((p) => p.id));
   const nouveaux = [...morts].filter((id) => !prevMorts.has(id));
   if (nouveaux.length && ancien) Sound.glas();
-  // une maison brûle pour chaque innocent mort (un mort dont le rôle est caché compte aussi : rien n'est trahi)
-  Village.setBurning(S.players.filter((p) => morts.has(p.id) && !estLoup(p.role)).length);
+  // la maison de chaque innocent mort brûle (un mort dont le rôle est caché compte aussi : rien n'est trahi)
+  Village.setBurning(S.players.filter((p) => morts.has(p.id) && !estLoup(p.role)).map((p) => p.id));
   prevMorts = morts;
 
   if (!S.action || !['cupidon', 'flute'].includes(S.action.kind)) choixCupidon = [];
@@ -128,7 +128,9 @@ function rendreBandeau() {
   $('#phaseTexte').textContent = texte;
   const hote = !!moi()?.host;
   document.querySelectorAll('.hote-seul').forEach((b) => b.classList.toggle('hidden', !hote));
-  $('#bPasser').classList.toggle('hidden', !hote || ['lobby', 'fin'].includes(S.phase));
+  const passer = hote && !['lobby', 'fin'].includes(S.phase);
+  $('#bPasser').classList.toggle('hidden', !passer);
+  document.body.classList.toggle('avec-passer', passer);
   $('#bArreter').classList.toggle('hidden', !hote || S.phase === 'lobby');
   $('#bInviter').classList.toggle('hidden', !hote);
   $('#bHote').classList.toggle('hidden', hote);
@@ -249,7 +251,14 @@ function rendreLobby() {
     ['duree_vote', 'Durée du vote', 15, 180, 5, (v) => `${v} s`],
     ['risque_petite_fille', 'Risque pour la Petite Fille', 0, 100, 5, (v) => `${v} %`],
   ];
+  {
+    const o = el('label', 'option', "<span>Débat avant le vote (se promener, puis s'asseoir sur un rondin)</span>");
+    const c = el('input'); c.type = 'checkbox'; c.checked = st.conseil !== false; c.disabled = !hote;
+    c.onchange = () => { majReglage('conseil', c.checked); rendreLobby(); };
+    o.append(c); lr.append(o);
+  }
   for (const [k, label, min, max, step, fmt] of curseurs) {
+    if (k === 'duree_debat' && st.conseil === false) continue;
     const o = el('div', 'option', `<span>${label}</span>`);
     const r = el('input'); r.type = 'range'; r.min = min; r.max = max; r.step = step; r.value = st[k]; r.disabled = !hote;
     const v = el('span', 'val', fmt(st[k]));
@@ -440,7 +449,7 @@ function montrerCarte() {
   $('#pDesc').textContent = r.desc;
   $('#pBut').innerHTML = `<b>Ton but :</b> ${esc(r.but)}`;
   const rv = $('#reveal'), p = $('#parchemin');
-  rv.querySelectorAll('.fumee, .braise').forEach((e) => e.remove());
+  document.querySelectorAll('.incendie').forEach((e) => e.remove());
   rv.classList.remove('hidden', 'part');
   p.classList.remove('deroule', 'scelle', 'brule');
   void p.offsetWidth;
@@ -455,27 +464,98 @@ $('#pOk').onclick = () => {
   $('#pOk').disabled = true;
   envoyer({ type: 'role_vu' });
   p.classList.add('brule');
-  const box = p.getBoundingClientRect();
-  const DUREE = 1900;
-  const t0 = performance.now();
-  // fumée et braises qui suivent le front de flammes (du coin bas-droit vers le coin haut-gauche)
-  const tic = setInterval(() => {
-    const k = (performance.now() - t0) / DUREE;
-    if (k > 1.15) { clearInterval(tic); return; }
-    for (let i = 0; i < 4; i++) {
-      const x = box.left + box.width * (1.02 - k * 1.1 + (Math.random() - 0.5) * 0.45);
-      const y = box.top + box.height * (1.02 - k * 1.1 + (Math.random() - 0.5) * 0.9);
-      const f = el('div', Math.random() < 0.72 ? 'fumee' : 'braise');
-      f.style.left = x + 'px'; f.style.top = y + 'px';
-      f.style.setProperty('--dx', (Math.random() * 80 - 30) + 'px');
-      f.style.setProperty('--s', (0.6 + Math.random()) + '');
-      rv.append(f);
-      setTimeout(() => f.remove(), 2600);
-    }
-  }, 45);
+  const DUREE = 2400; // même durée que l'animation CSS « brule »
+  incendieParchemin(p.querySelector('.feuille').getBoundingClientRect(), DUREE);
   setTimeout(() => rv.classList.add('part'), DUREE);
   setTimeout(() => { rv.classList.add('hidden'); rv.classList.remove('part'); }, DUREE + 1300);
 };
+
+/** Flammes, fumée et braises qui suivent le front de combustion du parchemin, puis se dissipent au-dessus du village. */
+function incendieParchemin(box, duree) {
+  const cv = document.createElement('canvas');
+  cv.className = 'incendie';
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  document.body.append(cv);
+  const g = cv.getContext('2d');
+  g.scale(dpr, dpr);
+  const sprite = (stops) => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    stops.forEach(([o, col]) => gr.addColorStop(o, col));
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    return c;
+  };
+  const SP = {
+    blanc: sprite([[0, 'rgba(255,255,230,1)'], [0.35, 'rgba(255,230,140,.8)'], [1, 'rgba(255,180,60,0)']]),
+    orange: sprite([[0, 'rgba(255,200,80,1)'], [0.4, 'rgba(255,120,20,.7)'], [1, 'rgba(200,40,0,0)']]),
+    rouge: sprite([[0, 'rgba(230,80,20,.9)'], [0.5, 'rgba(150,30,5,.45)'], [1, 'rgba(60,10,0,0)']]),
+    fumee: sprite([[0, 'rgba(58,52,48,.55)'], [0.55, 'rgba(45,40,38,.3)'], [1, 'rgba(30,28,26,0)']]),
+    lueur: sprite([[0, 'rgba(255,150,50,.35)'], [1, 'rgba(255,90,20,0)']]),
+  };
+  // le front : un arc de cercle centré sous le coin bas-droit, qui grandit jusqu'à tout avaler
+  const cx = box.left + box.width * 1.04, cy = box.top + box.height * 1.08;
+  const rMax = 1.5 * Math.hypot(box.width * 1.04, box.height * 1.08); // comme le masque CSS (farthest-corner)
+  const dans = (x, y) => x > box.left && x < box.right && y > box.top && y < box.bottom;
+  const parts = [];
+  const r = (a, b) => a + Math.random() * (b - a);
+  const t0 = performance.now();
+  let last = t0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const k = (now - t0) / duree;
+    // naissances le long du front
+    if (k < 1.03) {
+      const R = Math.max(0, k) * rMax;
+      for (let n = 0; n < 26; n++) {
+        const a = r(Math.PI, Math.PI * 1.5);
+        const x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
+        if (!dans(x, y)) continue;
+        const u = Math.random();
+        if (u < 0.6) parts.push({ t: 'f', x, y, vx: r(-15, 15), vy: r(-150, -60), v: 0, max: r(0.35, 0.75), s: r(14, 34) });
+        else if (u < 0.88) parts.push({ t: 's', x: x + r(-10, 10), y: y - r(0, 20), vx: r(-25, 35), vy: r(-70, -35), v: 0, max: r(2.2, 3.6), s: r(26, 46) });
+        else parts.push({ t: 'b', x, y, vx: r(-50, 50), vy: r(-200, -90), v: 0, max: r(0.9, 1.9), s: r(1.2, 2.6), ph: r(0, 7) });
+      }
+    }
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    // fumée d'abord (derrière les flammes)
+    g.globalCompositeOperation = 'source-over';
+    for (const q of parts) {
+      q.v += dt;
+      if (q.t !== 's') continue;
+      q.x += (q.vx + 18) * dt; q.y += q.vy * dt; q.vy *= 0.995; q.s += 46 * dt;
+      const a = Math.sin(Math.min(1, q.v / q.max) * Math.PI) * 0.9;
+      g.globalAlpha = a; g.drawImage(SP.fumee, q.x - q.s, q.y - q.s, q.s * 2, q.s * 2);
+    }
+    g.globalCompositeOperation = 'lighter';
+    // lueur générale sur le front
+    if (k < 1) {
+      const R = k * rMax, lx = cx - R * 0.71, ly = cy - R * 0.71;
+      g.globalAlpha = 0.8 * Math.sin(Math.min(1, k * 1.3) * Math.PI) + 0.2;
+      g.drawImage(SP.lueur, lx - 260, ly - 260, 520, 520);
+    }
+    for (const q of parts) {
+      const e = q.v / q.max;
+      if (q.t === 'f') {
+        q.x += q.vx * dt + Math.sin(q.v * 18 + q.s) * 0.6; q.y += q.vy * dt; q.vy -= 60 * dt;
+        const s = q.s * (1 - e * 0.65);
+        g.globalAlpha = (1 - e) * (0.75 + Math.random() * 0.25);
+        g.drawImage(e < 0.3 ? SP.blanc : e < 0.65 ? SP.orange : SP.rouge, q.x - s, q.y - s * 1.3, s * 2, s * 2.6);
+      } else if (q.t === 'b') {
+        q.vx += Math.sin(q.v * 6 + q.ph) * 120 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy *= 0.99;
+        g.globalAlpha = (1 - e) * (0.6 + Math.sin(q.v * 30 + q.ph) * 0.4);
+        g.fillStyle = e < 0.5 ? '#ffe08a' : '#ff8a30';
+        g.fillRect(q.x, q.y, q.s, q.s);
+        g.drawImage(SP.orange, q.x - q.s * 3, q.y - q.s * 3, q.s * 6, q.s * 6);
+      }
+    }
+    g.globalAlpha = 1;
+    for (let i = parts.length - 1; i >= 0; i--) if (parts[i].v >= parts[i].max) parts.splice(i, 1);
+    if (k < 1.03 || parts.length) requestAnimationFrame(frame);
+    else cv.remove();
+  }
+  requestAnimationFrame(frame);
+}
 
 // ================================================================= action en cours
 
@@ -667,13 +747,14 @@ function rendreAction() {
     } else if (k === 'debat') {
       titre = '🗣 Débattez !';
       const prets = S.players.filter((p) => p.ready).length, vivants = S.players.filter((p) => p.alive && !p.spectator).length;
-      info = `Promène-toi dans le village (clique sur le sol), accuse, défends-toi… Le vote commence dès que tout le monde est assis sur un rondin autour du puits (${prets}/${vivants}).`;
+      info = `Promène-toi dans le village avec les <b>flèches</b> (ou ZQSD), accuse, défends-toi… <b>Espace</b> : t'asseoir sur le rondin le plus proche. Le vote commence dès que tout le monde est assis autour du puits (${prets}/${vivants}).`;
       const r = Village.monRondin();
       const b = el('button', a.ready ? 'actif' : 'principal', a.ready ? '🚶 Me lever et me promener' : "🪵 M'asseoir sur mon rondin");
       b.disabled = !a.ready && r && !r.libre;
       b.onclick = () => {
-        if (a.ready) { const m = S.players.find((p) => p.id === meId); envoyer({ type: 'aller', x: (m?.pos?.[0] ?? r.x) * 0.8, y: (m?.pos?.[1] ?? r.y) * 0.8, siege: null }); }
-        else if (r) envoyer({ type: 'aller', x: r.x, y: r.y, siege: r.siege });
+        if (a.ready) { const m = S.players.find((p) => p.id === meId); Village.aller((m?.pos?.[0] ?? r.x) * 0.8, (m?.pos?.[1] ?? r.y) * 0.8, null); }
+        else if (r) Village.aller(r.x, r.y, r.siege);
+        b.blur();
       };
       const bx = el('div', 'boutons'); bx.append(b); contenu.push(bx);
     }

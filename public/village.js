@@ -16,7 +16,7 @@ const Village = (() => {
   const prevAlive = new Map();
   let targetable = new Set(), selected = new Set(), voteLines = [], votesCount = new Map();
   let hover = null, onPick = null, meId = null, panneau = null;
-  const maisonJ = new Map(); // id du joueur -> maison où il dort
+  let spots = [], cleMaisons = '', brulees = new Set(); // emplacements possibles des maisons ; une maison bâtie par joueur
   const NUIT_PHASES = new Set(['voleur', 'cupidon', 'amoureux', 'enfant_sauvage', 'voyante', 'garde', 'loups', 'loup_noir', 'loup_blanc', 'sorciere', 'joueur_flute']);
   // conseil autour du puits : rondins, déplacements libres pendant le débat
   let geo = null, slots = [], phaseCour = 'lobby', movable = false, onMove = null, marque = null;
@@ -25,7 +25,7 @@ const Village = (() => {
 let houses = [], trees = [], stars = [], hills = [], hills2 = [], eyes = [], flies = [], clouds = [];
   const parts = [];
   let sprites = {};
-  let lightCv, lctx, burning = 0;
+  let lightCv, lctx;
 let pave = null, paveCle = '', braseros = [], etals = [];
 let place = null, sol = null, mairie = null, decor = [], tours = [];
   // Vue plongeante : l'horizon est haut, le puits au milieu de la place.
@@ -77,8 +77,16 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     const ryJ = Math.max(Math.min(span * 0.42 * 0.55, H * 0.21), 150 * S);
     const rx = Math.max(span * 0.42, ryJ * 1.3) + 40 * S, ry = ryJ + 30 * S;
     place = { cx, cy, rx, ry };
-    houses = [];
-    maisonJ.clear();
+    spots = []; cleMaisons = '';
+    // tirage fixe : le village ne se redessine pas autrement à chaque arrivée
+    let graine = 20241207;
+    const alea = () => {
+      graine = (graine + 0x6D2B79F5) | 0;
+      let t = Math.imul(graine ^ (graine >>> 15), 1 | graine);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const rand = (a, b) => a + alea() * (b - a);
     // le panneau à l'entrée du village, côté gauche de la place
     panneau = { x: L + span * 0.07 + 50 * S, y: H * (HOR + 0.2), sc: S * 0.95 };
     // la mairie, face à la place, dans l'axe du feu
@@ -102,28 +110,27 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     for (let y0 = H * (HOR + 0.03); y0 < H * 1.08;) {
       const sc = tailleMaison(y0);
       const pas = 215 * S * sc;
-      for (let x = -40 * S + Math.random() * pas * 0.5; x < W + 60 * S; x += pas * rand(0.85, 1.2)) {
+      for (let x = -40 * S + alea() * pas * 0.5; x < W + 60 * S; x += pas * rand(0.85, 1.2)) {
         const w = rand(95, 135) * S * sc;
         const y = y0 + rand(-8, 8) * S * sc;
         const hh = w * rand(0.55, 0.7), roof = w * rand(0.45, 0.6);
         if (!libre(x, y, w, hh + roof)) continue;
-        if (Math.random() < 0.16) continue; // une ruelle
-        houses.push({
+        if (alea() < 0.16) continue; // une ruelle
+        spots.push({
           x, y, w, h: hh, roof, sc,
           wall: ['#6e5a45', '#7a6650', '#5d4c3b', '#857057', '#8c7a62', '#6a5442'][k % 6], roofCol: ['#4a3826', '#5a4029', '#3f3022', '#6b4a2b', '#7a3a26'][(k * 3) % 5],
-          fire: false, fireAmt: 0, seed: Math.random() * 10, win: Math.random() < 0.7,
+          fire: false, fireAmt: 0, seed: alea() * 10, win: alea() < 0.7,
         });
         k++;
       }
       y0 += 62 * S * sc;
     }
-    houses.sort((a, b) => a.y - b.y);
-    // tonneaux, charrettes, caisses dans les ruelles
+    // tonneaux, charrettes, caisses dans les ruelles (jamais là où une maison pourrait se bâtir)
     decor = [];
     for (let essai = 0; essai < 300 && decor.length < 12; essai++) {
       const x = rand(0, W), y = rand(H * (HOR + 0.06), H * 0.98), sc = tailleMaison(y) * 0.8;
       if (!libre(x, y, 90 * S * sc, 60 * S * sc)) continue;
-      if (houses.some((h) => Math.abs(h.x - x) < h.w * 0.75 + 30 * S * sc && Math.abs(h.y - y) < 40 * S * sc)) continue;
+      if (spots.some((h) => Math.abs(h.x - x) < h.w * 0.75 + 30 * S * sc && Math.abs(h.y - y) < 40 * S * sc)) continue;
       if (decor.some((d) => Math.hypot(d.x - x, d.y - y) < 120 * S)) continue;
       decor.push({ x, y, sc, type: ['tonneaux', 'charrette', 'caisses', 'tonneaux', 'foin'][decor.length % 5] });
     }
@@ -131,27 +138,39 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     tours = [];
     for (let x = rand(30, 120) * S; x < W; x += rand(200, 300) * S) tours.push(x);
     sol = null; paveCle = '';
-    const n = burning; burning = 0;
-    for (let i = 0; i < n; i++) igniteOne(false);
+    choisirMaisons();
   }
 
-  /** Une maison de plus prend feu, du côté du village qui brûle le moins. */
-  function igniteOne(anime) {
-    const cx = (focusL + focusR) / 2;
-    const calmes = houses.filter((h) => !h.fire);
-    if (!calmes.length) return;
-    const cote = (h) => (h.x < cx ? 'g' : 'd');
-    const feux = { g: 0, d: 0 };
-    houses.filter((h) => h.fire).forEach((h) => feux[cote(h)]++);
-    let choix = feux.g === feux.d ? (Math.random() < 0.5 ? 'g' : 'd') : feux.g < feux.d ? 'g' : 'd';
-    let pool = calmes.filter((h) => cote(h) === choix);
-    if (!pool.length) pool = calmes;
-    const h = pool[Math.floor(Math.random() * pool.length)];
-    h.fire = true;
-    burning++;
-    if (!anime) { h.fireAmt = rand(0.75, 1); return; }
-    h.fireAmt = 0.15;
-    const grow = setInterval(() => { h.fireAmt = Math.min(1, h.fireAmt + 0.04); if (h.fireAmt >= 1) clearInterval(grow); }, 200);
+  /**
+   * Une maison par villageois : on bâtit les emplacements les plus proches de la place,
+   * et chacun reçoit celle qui fait face à son rondin. Plus il y a de joueurs, plus le village s'étend.
+   */
+  function choisirMaisons() {
+    if (!place) return;
+    const gens = data.filter((p) => !p.spectator);
+    const cle = gens.map((p) => p.id).join(',') + '|' + spots.length;
+    if (cle !== cleMaisons) {
+      cleMaisons = cle;
+      const avant = new Map(houses.map((h) => [h.owner, h]));
+      const loin = (h) => Math.hypot((h.x - place.cx) / place.rx, (h.y - place.cy) / place.ry);
+      const pool = [...spots].sort((a, b) => loin(a) - loin(b)).slice(0, gens.length);
+      const n = gens.length;
+      houses = [];
+      gens.forEach((p, i) => {
+        const a = Math.PI / 2 + (i / Math.max(1, n)) * Math.PI * 2 + (n % 2 ? 0 : Math.PI / n);
+        const sx = place.cx + Math.cos(a) * place.rx, sy = place.cy + Math.sin(a) * place.ry;
+        let best = -1, bd = Infinity;
+        pool.forEach((h, j) => { if (h) { const d = Math.hypot(h.x - sx, (h.y - sy) * 1.4); if (d < bd) { bd = d; best = j; } } });
+        if (best < 0) return;
+        const h = { ...pool[best], owner: p.id };
+        pool[best] = null;
+        const o = avant.get(p.id);
+        if (o) { h.fire = o.fire; h.fireAmt = o.fireAmt; } else if (brulees.has(p.id)) { h.fire = true; h.fireAmt = 0.9; }
+        houses.push(h);
+      });
+      houses.sort((a, b) => a.y - b.y);
+    }
+    for (const h of houses) h.name = gens.find((p) => p.id === h.owner)?.name || '';
   }
 
   function resize() {
@@ -190,6 +209,7 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     // maisons en feu
     for (const h of houses) {
       if (!h.fire) continue;
+      if (h.fireAmt < 1) h.fireAmt = Math.min(1, h.fireAmt + dt * 0.2);
       const k = h.fireAmt, z = S * (h.sc || 1);
       for (let i = 0; i < 3 * k; i++) {
         const u = Math.random();
@@ -618,6 +638,7 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     // cheminée
     ctx.fillStyle = c('#4d4440'); ctx.fillRect(x + w * 0.2, y - hh - h.roof * 0.75, 10 * S, h.roof * 0.45);
     if (!h.fire && Math.random() < 0.06) emit('smoke', x + w * 0.2 + 5 * S, y - hh - h.roof * 0.78, { vy: -18 * S, size: 10 * S, max: 4 });
+    drawEnseigne(h, c);
     // lueur d'incendie
     if (h.fire) {
       const g = 0.55 + Math.sin(T * 7 + h.seed) * 0.15;
@@ -726,6 +747,25 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
       q.sc = echelle(q.y);
       return q;
     });
+    choisirMaisons();
+  }
+
+  /** L'enseigne au-dessus de la porte, avec le nom de l'habitant. */
+  function drawEnseigne(h, c) {
+    if (!h.name) return;
+    const mienne = h.owner === meId;
+    const fs = Math.max(8, 12 * S * h.sc);
+    ctx.save();
+    ctx.font = `bold ${fs}px Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const txt = (mienne ? '★ ' : '') + h.name;
+    const tw = Math.min(ctx.measureText(txt).width, h.w * 0.9), pw = tw + fs * 0.9, ph = fs * 1.45;
+    const ex = h.x, ey = h.y - h.h * 0.78;
+    ctx.fillStyle = h.fire ? c('#2a1a12') : c(mienne ? '#8a6232' : '#6b4a2b');
+    ctx.beginPath(); ctx.roundRect(ex - pw / 2, ey - ph / 2, pw, ph, 3 * S * h.sc); ctx.fill();
+    ctx.strokeStyle = c(mienne ? '#e3bd62' : '#3b2a1c'); ctx.lineWidth = Math.max(1, 1.5 * S * h.sc); ctx.stroke();
+    ctx.fillStyle = h.fire ? 'rgba(255,150,80,0.8)' : `rgba(255,230,180,${0.95 - nightT * 0.25})`;
+    ctx.fillText(txt, ex, ey + fs * 0.05, h.w * 0.9);
+    ctx.restore();
   }
 
   function echelle(y) {
@@ -754,24 +794,76 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     return { x: h.x, y: h.y, assis: enJeu };
   }
 
-  /** La maison d'un joueur : une maison intacte, la plus proche de sa place sur la place (une par joueur si possible). */
+  /** La maison d'un joueur : toujours la sienne, celle qui porte son nom. */
   function maisonDe(p) {
-    let m = maisonJ.get(p.id);
-    if (m && !m.fire && houses.includes(m)) return m;
-    const prises = new Set([...maisonJ.entries()].filter(([id]) => id !== p.id).map(([, h]) => h));
-    const libres = houses.filter((h) => !h.fire && !prises.has(h));
-    const pool = libres.length ? libres : houses.filter((h) => !h.fire);
-    if (!pool.length) return null;
-    const hx = p.home.x;
-    // la plus proche de sa place (les grandes maisons de devant sont favorisées)
-    const dist = (h) => Math.hypot(h.x - hx, (h.y - p.home.y) * 1.4) - h.sc * 120 * S;
-    m = pool.reduce((a, b) => (dist(b) < dist(a) ? b : a));
-    maisonJ.set(p.id, m);
-    return m;
+    return houses.find((h) => h.owner === p.id) || null;
+  }
+
+  // ---------------------------------------------------------------- clavier (débat)
+
+  const CLES = { ArrowLeft: 'g', ArrowRight: 'd', ArrowUp: 'h', ArrowDown: 'b', KeyA: 'g', KeyD: 'd', KeyW: 'h', KeyS: 'b' };
+  const touches = new Set();
+  let clavierT = -9, envoiT = -9, envoiDu = false;
+
+  /** Place mon villageois (coordonnées relatives au puits) sans attendre le serveur. */
+  function placer(nx, ny, siege) {
+    for (const q of [players.find((p) => p.id === meId), data.find((p) => p.id === meId)]) {
+      if (q) { q.pos = [nx, ny]; q.siege = siege; }
+    }
+  }
+
+  function envoyerPos() {
+    const moi = players.find((p) => p.id === meId);
+    envoiT = T; envoiDu = false;
+    if (moi && moi.pos && onMove) onMove({ x: moi.pos[0], y: moi.pos[1], siege: moi.siege ?? null });
+  }
+
+  /** Flèches / WASD (ZQSD en AZERTY) : on marche, la position part au serveur par petites touches. */
+  function pasClavier(dt) {
+    const moi = players.find((p) => p.id === meId);
+    if (!moi || !moi.alive) return;
+    let vx = 0, vy = 0;
+    if (touches.has('g')) vx -= 1;
+    if (touches.has('d')) vx += 1;
+    if (touches.has('h')) vy -= 1;
+    if (touches.has('b')) vy += 1;
+    if (vx || vy) {
+      const { fc, rx, ry } = geo;
+      let nx, ny;
+      if (moi.pos) [nx, ny] = moi.pos;
+      else { const c = cur.get(meId) || moi; nx = (c.x - fc.x) / rx; ny = (c.y - fc.y) / ry; }
+      const pas = (140 * S * dt) / Math.hypot(vx, vy);
+      nx += (vx * pas) / rx; ny += (vy * pas) / ry;
+      const d = Math.hypot(nx, ny);
+      if (d < 0.4) { const k = 0.4 / Math.max(d, 0.01); nx *= k; ny *= k; }
+      nx = Math.max(-2, Math.min(2, nx)); ny = Math.max(-1.25, Math.min(1.35, ny));
+      placer(nx, ny, null);
+      clavierT = T; envoiDu = true;
+    }
+    if (envoiDu && T - envoiT > 0.12) envoyerPos();
+  }
+
+  /** Espace : on va s'asseoir sur le rondin libre le plus proche. */
+  function asseoir() {
+    const c = cur.get(meId);
+    if (!c || !geo) return;
+    let best = null, bd = Infinity;
+    for (const sl of slots) {
+      if (!rondinLibre(sl.i)) continue;
+      const d = Math.hypot(c.x - sl.x, (c.y - sl.y) * 1.6);
+      if (d < bd) { best = sl; bd = d; }
+    }
+    if (!best) return;
+    const { fc, rx, ry } = geo;
+    placer((best.x - fc.x) / rx, (best.y - fc.y) / ry, best.i);
+    marque = { x: best.x, y: best.y, t: T };
+    clavierT = T;
+    envoyerPos();
   }
 
   function bouger(dt) {
     if (!geo) return;
+    if (movable && onMove) pasClavier(dt);
     const v = 150 * S;
     for (const p of players) {
       const t = cible(p);
@@ -864,31 +956,6 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     if (k > 1) { marque = null; return; }
     ctx.strokeStyle = `rgba(255,220,150,${1 - k})`; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(marque.x, marque.y, (8 + k * 16) * S, (3 + k * 6) * S, 0, 0, 7); ctx.stroke();
-  }
-
-  /** Clic sur le sol pendant le débat : on marche jusque-là (ou on s'assied sur le rondin visé). */
-  function clicSol(e) {
-    if (!movable || !geo || !onMove) return;
-    const r = cv.getBoundingClientRect();
-    const x = e.clientX - r.left, y = e.clientY - r.top;
-    const { fc, rx, ry } = geo;
-    let best = null, bd = Infinity;
-    for (const sl of slots) {
-      const d = Math.hypot(x - sl.x, (y - sl.y) * 1.6);
-      if (d < 34 * echelle(sl.y) && d < bd && rondinLibre(sl.i)) { best = sl; bd = d; }
-    }
-    let nx, ny, siege = null;
-    if (best) { nx = (best.x - fc.x) / rx; ny = (best.y - fc.y) / ry; siege = best.i; }
-    else {
-      nx = (x - fc.x) / rx; ny = (y - fc.y) / ry;
-      const d = Math.hypot(nx, ny);
-      if (d < 0.4) { const k = 0.4 / Math.max(d, 0.01); nx *= k; ny *= k; }
-      nx = Math.max(-2, Math.min(2, nx)); ny = Math.max(-1.25, Math.min(1.35, ny));
-    }
-    marque = { x: fc.x + nx * rx, y: fc.y + ny * ry, t: T };
-    const moi = players.find((p) => p.id === meId);
-    if (moi) { moi.pos = [nx, ny]; moi.siege = siege; const d = data.find((p) => p.id === meId); if (d) { d.pos = moi.pos; d.siege = siege; } }
-    onMove({ x: nx, y: ny, siege });
   }
 
   function drawTomb(p, k) {
@@ -1191,13 +1258,24 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
       cv.addEventListener('mousemove', (e) => {
         const p = pick(e);
         hover = p && targetable.has(p.id) ? p.id : null;
-        cv.style.cursor = hover != null ? 'pointer' : movable ? 'crosshair' : 'default';
+        cv.style.cursor = hover != null ? 'pointer' : 'default';
       });
       cv.addEventListener('click', (e) => {
         const p = pick(e);
         if (p && targetable.has(p.id) && onPick) onPick(p.id);
-        else clicSol(e);
       });
+      const ignore = (e) => {
+        const t = e.target;
+        return e.ctrlKey || e.altKey || e.metaKey || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)));
+      };
+      window.addEventListener('keydown', (e) => {
+        if (!movable || ignore(e)) return;
+        const k = CLES[e.code];
+        if (k) { touches.add(k); e.preventDefault(); }
+        else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) asseoir(); }
+      });
+      window.addEventListener('keyup', (e) => { const k = CLES[e.code]; if (k) touches.delete(k); });
+      window.addEventListener('blur', () => touches.clear());
       requestAnimationFrame(frame);
     },
     /** Zone libre de l'écran (hors panneaux) : la place s'y centre. */
@@ -1210,6 +1288,11 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
         if (p.alive || !p.inGame) deathAnim.delete(p.id);
         prevAlive.set(p.id, p.alive);
       }
+      // pendant que je marche au clavier, ma position locale est en avance sur celle du serveur
+      if (T - clavierT < 1.5) {
+        const avant = data.find((p) => p.id === me), apres = list.find((p) => p.id === me);
+        if (avant && apres && avant.pos) { apres.pos = avant.pos; apres.siege = avant.siege; }
+      }
       data = list; layout();
     },
     setNight(n) { nightTarget = n ? 1 : 0; },
@@ -1218,15 +1301,21 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     setVotes(lines, counts) { voteLines = lines; votesCount = counts; },
     bubble(id, text) { bubbles.set(id, { text, start: T, until: T + Math.min(8, 2.5 + text.length / 18) }); },
     flash(col) { flashCol = col; flashT = T; },
-    /** Autant de maisons en feu que d'innocents morts (0 = le village est intact). */
-    setBurning(n) {
-      if (n <= 0) { houses.forEach((h) => { h.fire = false; h.fireAmt = 0; }); burning = 0; return; }
-      while (burning < n && houses.some((h) => !h.fire)) igniteOne(true);
+    /** La maison de chaque innocent mort brûle (liste vide = le village est intact). */
+    setBurning(ids) {
+      const feu = new Set(ids);
+      for (const h of houses) {
+        if (feu.has(h.owner) && !h.fire) { h.fire = true; h.fireAmt = 0.15; }
+        else if (!feu.has(h.owner)) { h.fire = false; h.fireAmt = 0; }
+      }
+      brulees = feu;
     },
     onPick(cb) { onPick = cb; },
     onMove(cb) { onMove = cb; },
     setPhase(ph) { phaseCour = ph; },
-    setMovable(on) { movable = on; },
+    setMovable(on) { movable = on; if (!on) touches.clear(); },
+    /** Déplacement demandé par un bouton : même chemin que le clavier. */
+    aller(x, y, siege) { placer(x, y, siege); clavierT = T; envoyerPos(); },
     /** Mon propre rondin, pour y retourner d'un clic. */
     monRondin() {
       const sl = slots.find((s) => s.owner.id === meId);

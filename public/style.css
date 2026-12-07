@@ -127,6 +127,11 @@ h3 { color: var(--or); font-size: 15px; margin-top: 14px; text-transform: upperc
 #maCarte.mort { filter: grayscale(.9); }
 
 /* ---------------------------------------------------------------- action */
+#bPasser {
+  position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 4;
+  padding: 7px 16px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.6);
+}
+body.avec-passer #action { bottom: 62px; }
 #action {
   position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 4;
   min-width: 340px; max-width: min(640px, calc(100vw - 420px)); padding: 12px 16px; text-align: center;
@@ -241,20 +246,12 @@ h3 { color: var(--or); font-size: 15px; margin-top: 14px; text-transform: upperc
     transparent calc(var(--b) * 150% + 1%), rgba(255,230,120,.95) calc(var(--b) * 150% + 2.5%), rgba(255,120,20,.9) calc(var(--b) * 150% + 4.5%),
     rgba(70,25,5,.85) calc(var(--b) * 150% + 7%), rgba(70,25,5,0) calc(var(--b) * 150% + 12%));
 }
-.parchemin.brule .feuille { animation: brule 1.9s ease-in forwards; transform: none; opacity: 1; }
+.parchemin.brule .feuille { animation: brule 2.4s ease-in forwards; transform: none; opacity: 1; }
 .parchemin.brule .flamme-bord { opacity: 1; }
-.parchemin.brule .rouleau { animation: rouleaux-brulent 1.9s ease-in forwards; transform: none; }
+.parchemin.brule .rouleau { animation: rouleaux-brulent 2.4s ease-in forwards; transform: none; }
 @keyframes brule { from { --b: 0; } to { --b: 1; } }
 @keyframes rouleaux-brulent { 0% { filter: none; opacity: 1; } 60% { filter: brightness(.35) sepia(1); opacity: 1; } 100% { filter: brightness(.1); opacity: 0; } }
-.fumee, .braise { position: fixed; pointer-events: none; z-index: 60; border-radius: 50%; }
-.fumee {
-  width: 46px; height: 46px; margin: -23px 0 0 -23px;
-  background: radial-gradient(circle, rgba(70,62,58,.75), rgba(40,36,34,0) 70%);
-  animation: fumee 2.4s ease-out forwards;
-}
-.braise { width: 4px; height: 4px; background: #ffb040; box-shadow: 0 0 8px 2px #ff7a20; animation: braise 1.6s ease-out forwards; }
-@keyframes fumee { 0% { transform: translate(0,0) scale(calc(var(--s) * .5)); opacity: .9; } 100% { transform: translate(var(--dx), -170px) scale(calc(var(--s) * 3.2)); opacity: 0; } }
-@keyframes braise { 0% { transform: translate(0,0); opacity: 1; } 100% { transform: translate(calc(var(--dx) * .6), -120px); opacity: 0; } }
+.incendie { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
 @media (max-width: 640px) {
   .parchemin { height: auto; }
   .parchemin .feuille { flex-direction: column; padding: 16px 22px; gap: 6px; }
@@ -286,6 +283,8 @@ h3 { color: var(--or); font-size: 15px; margin-top: 14px; text-transform: upperc
   #side { top: auto; height: 38vh; left: 8px; right: 8px; width: auto; bottom: 8px; }
   #lobby { width: auto; left: 8px; right: 8px; top: 120px; bottom: calc(38vh + 16px); }
   #action { bottom: calc(38vh + 16px); max-width: calc(100vw - 16px); min-width: 0; width: calc(100vw - 16px); }
+  #bPasser { bottom: calc(38vh + 16px); }
+  body.avec-passer #action { bottom: calc(38vh + 64px); }
   #maCarte { bottom: calc(38vh + 16px); width: 90px; padding: 6px; }
   #maCarte .emoji { font-size: 26px; }
   #top { flex-wrap: wrap; justify-content: center; gap: 6px; }
