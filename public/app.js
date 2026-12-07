@@ -959,6 +959,12 @@ $('#accueil').addEventListener('click', (e) => { if (e.target.id === 'accueil' &
 
 $('#bPerso').onclick = () => ouvrirCreation(true);
 $('#bSon').onclick = () => { Sound.start(); Sound.toggle(); rendreBandeau(); };
+{
+  const r = $('#volMusique input');
+  r.value = Math.round(Sound.musique * 100);
+  r.oninput = () => { Sound.start(); Sound.setMusique(r.value / 100); };
+  r.onchange = () => r.blur(); // les flèches restent au déplacement
+}
 $('#bPasser').onclick = () => envoyer({ type: 'skip' });
 $('#bArreter').onclick = () => { if (confirm('Arrêter la partie et revenir sur la place du village ?')) envoyer({ type: 'lobby' }); };
 $('#bHote').onclick = () => {

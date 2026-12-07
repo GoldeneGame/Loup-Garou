@@ -54,6 +54,8 @@ h3 { color: var(--or); font-size: 15px; margin-top: 14px; text-transform: upperc
 #timerTxt { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: bold; }
 #topBtns { display: flex; gap: 6px; flex-wrap: wrap; }
 #topBtns button { padding: 5px 9px; font-size: 13px; }
+#volMusique { display: flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; }
+#volMusique input { width: 80px; accent-color: var(--braise); cursor: pointer; }
 
 /* ---------------------------------------------------------------- préparation */
 #lobby { top: 80px; left: 14px; width: 330px; bottom: 14px; padding: 14px; overflow-y: auto; z-index: 3; }

@@ -5,6 +5,7 @@
 const Sound = (() => {
   let ac = null, master = null, musique = null, reverb = null, bourdon = null;
   let on = localStorage.getItem('lg-son') !== '0';
+  let volMusique = Math.max(0, Math.min(1, parseFloat(localStorage.getItem('lg-musique') ?? '1') || 0));
   let mode = 'jour', prochaineMesure = 0, mesure = 0, note = 4;
 
   const RE = 146.83; // ré, tonique du village
@@ -32,7 +33,7 @@ const Sound = (() => {
     reverb = ac.createConvolver(); reverb.buffer = impulsion(3.5);
     const retour = ac.createGain(); retour.gain.value = 0.5;
     reverb.connect(retour).connect(master);
-    musique = ac.createGain(); musique.gain.value = 0.45;
+    musique = ac.createGain(); musique.gain.value = 0.45 * volMusique;
     musique.connect(master); musique.connect(reverb);
     // bourdon de vielle : ré et la graves, filtrés, qui respirent lentement
     const filtre = ac.createBiquadFilter(); filtre.type = 'lowpass'; filtre.frequency.value = 400;
@@ -163,6 +164,13 @@ const Sound = (() => {
   return {
     start,
     get on() { return on; },
+    /** Volume de la musique seule (0 à 1), les effets gardent le leur. */
+    get musique() { return volMusique; },
+    setMusique(v) {
+      volMusique = Math.max(0, Math.min(1, v));
+      localStorage.setItem('lg-musique', String(volMusique));
+      if (musique) musique.gain.setTargetAtTime(0.45 * volMusique, ac.currentTime, 0.1);
+    },
     toggle() {
       on = !on; localStorage.setItem('lg-son', on ? '1' : '0');
       if (master) master.gain.setTargetAtTime(on ? 0.8 : 0, ac.currentTime, 0.2);
