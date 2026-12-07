@@ -954,12 +954,23 @@ requestAnimationFrame(boucleApercu);
 function rendreOptions() {
   const box = $('#options');
   box.innerHTML = '';
-  profil.avatar = Object.assign({}, AVATAR_DEFAUT, profil.avatar);
+  profil.avatar = accorderAvatar(Object.assign({}, AVATAR_DEFAUT, profil.avatar));
+  const genre = profil.avatar.genre;
+  // homme ou femme : les listes et le dessin s'y accordent
+  const choixGenre = el('div', 'opt-genre');
+  for (const [val, lab] of AVATAR.genre) {
+    const b = el('button', val === genre ? 'actif' : '', (val === 'femme' ? '♀ ' : '♂ ') + lab); b.type = 'button';
+    b.onclick = (e) => { e.preventDefault(); profil.avatar.genre = val; accorderAvatar(profil.avatar); rendreOptions(); };
+    choixGenre.append(b);
+  }
+  box.append(choixGenre);
   for (const [titre, champs] of CATEGORIES_AVATAR) {
     const g = el('fieldset', 'opt-categorie');
-    g.append(el('legend', '', titre));
-    for (const [k, label, couleur] of champs) {
-      const liste = AVATAR[k];
+    g.append(el('legend', '', genre === 'femme' ? titre.replace('Cheveux et barbe', 'Cheveux') : titre));
+    for (const [k, labelBase, couleur] of champs) {
+      if (k === 'barbe' && genre === 'femme') continue;
+      const label = LIBELLES_GENRE[genre]?.[k] || labelBase;
+      const liste = optionsAvatar(k, genre);
       const ligne = el('label', 'opt-ligne');
       ligne.append(el('span', 'opt-nom', label));
       const sel = el('select');

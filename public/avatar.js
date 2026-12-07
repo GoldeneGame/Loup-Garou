@@ -5,6 +5,7 @@
 
 /** Choix possibles : [valeur, libellé]. Les catégories servent au panneau de création. */
 const AVATAR = {
+  genre: [['homme', 'Homme'], ['femme', 'Femme']],
   peau: [
     ['#f7dcc8', 'Porcelaine'], ['#f0c9a8', 'Clair'], ['#eab79a', 'Rosé'], ['#d9a07a', 'Doré'], ['#c48a5e', 'Hâlé'],
     ['#a8704a', 'Cuivré'], ['#8d5a3b', 'Brun'], ['#5e3b26', 'Ébène'], ['#a9b98f', 'Verdâtre (troll)'], ['#b4bfd8', 'Bleuté (spectre)'],
@@ -34,6 +35,7 @@ const AVATAR = {
   ],
   tenue: [
     ['tunique', 'Tunique'], ['gilet', 'Chemise et gilet'], ['tablier', 'Tablier'], ['haillons', 'Haillons'], ['robe', 'Robe'],
+    ['corsage', 'Corsage lacé'], ['dame', 'Robe de dame'],
     ['manteau', 'Manteau'], ['cape', 'Cape'], ['noble', 'Pourpoint de noble'], ['bure', 'Bure de moine'],
     ['mage', 'Robe de mage'], ['armure', 'Armure'], ['royale', 'Manteau royal'],
   ],
@@ -49,6 +51,7 @@ const AVATAR = {
   ],
   chapeau: [
     ['aucun', 'Aucun'], ['capuche', 'Capuche'], ['paille', 'Chapeau de paille'], ['bonnet', 'Bonnet'], ['beret', 'Béret'],
+    ['coiffe', 'Coiffe de lin'], ['diademe', 'Diadème'],
     ['bandana', 'Bandana'], ['fleurs', 'Couronne de fleurs'], ['plume', 'Chaperon à plume'], ['tricorne', 'Tricorne'],
     ['haut', 'Haut-de-forme'], ['toque', 'Toque de cuisinier'], ['pointu', 'Chapeau pointu'], ['couronne', 'Couronne'],
     ['casque', 'Casque'], ['viking', 'Casque à cornes'], ['laurier', 'Couronne de laurier'], ['masque_loup', 'Masque de loup'], ['aureole', 'Auréole'],
@@ -74,19 +77,46 @@ const CATEGORIES_AVATAR = [
   ['🎒 Équipement', [['accessoire', 'À la main'], ['compagnon', 'Compagnon']]],
 ];
 
+/** Ce qui ne va qu'à un genre : absent des listes de l'autre. */
+const PROPRE_A = {
+  homme: { cheveux: ['chauve'], barbe: ['moustache', 'bouc', 'favoris', 'collier', 'courte', 'longue', 'tressee'], tenue: ['noble'] },
+  femme: { cheveux: ['couettes'], tenue: ['corsage', 'dame'], chapeau: ['coiffe', 'diademe'] },
+};
+/** Libellés qui changent avec le genre. */
+const LIBELLES_GENRE = { femme: { couleurBas: 'Jupe' }, homme: { couleurBas: 'Pantalon' } };
+
+/** Les choix permis pour ce genre. */
+function optionsAvatar(k, genre) {
+  const autre = genre === 'femme' ? 'homme' : 'femme';
+  const exclus = PROPRE_A[autre][k] || [];
+  return AVATAR[k].filter(([v]) => !exclus.includes(v));
+}
+/** Remplace ce qui ne va pas au genre choisi (ex. une barbe quand on passe en femme). */
+function accorderAvatar(av) {
+  const g = av.genre === 'femme' ? 'femme' : 'homme';
+  av.genre = g;
+  for (const k of Object.keys(AVATAR)) {
+    const ok = optionsAvatar(k, g);
+    if (!ok.some(([v]) => v === av[k])) av[k] = k === 'barbe' ? 'aucune' : ok.some(([v]) => v === AVATAR_DEFAUT[k]) ? AVATAR_DEFAUT[k] : ok[0][0];
+  }
+  return av;
+}
+
 const AVATAR_DEFAUT = {
-  peau: '#eec1a0', yeux: '#3b2a1a', expression: 'souriant', visage: 'aucun', cheveux: 'court', couleurCheveux: '#4a2e1b',
+  genre: 'homme', peau: '#eec1a0', yeux: '#3b2a1a', expression: 'souriant', visage: 'aucun', cheveux: 'court', couleurCheveux: '#4a2e1b',
   barbe: 'aucune', tenue: 'tunique', couleurTenue: '#7a2e2a', couleurBas: '#3a2a20', chapeau: 'aucun', accessoire: 'aucun', compagnon: 'aucun',
 };
 
 function avatarAleatoire() {
   const libre = (k, v) => typeof skinDebloque !== 'function' || skinDebloque(k, v);
-  const pick = (k) => { const a = AVATAR[k].filter(([v]) => libre(k, v)); return a[Math.floor(Math.random() * a.length)][0]; };
+  const genre = Math.random() < 0.5 ? 'femme' : 'homme';
+  const pick = (k) => { const a = optionsAvatar(k, genre).filter(([v]) => libre(k, v)); return a[Math.floor(Math.random() * a.length)][0]; };
   const parfois = (k, p, rien) => (Math.random() < p ? pick(k) : rien);
   const av = {};
   for (const k of Object.keys(AVATAR)) av[k] = pick(k);
+  av.genre = genre;
   av.peau = AVATAR.peau[Math.floor(Math.random() * 8)][0]; // teintes humaines le plus souvent
-  av.barbe = parfois('barbe', 0.4, 'aucune');
+  av.barbe = genre === 'homme' ? parfois('barbe', 0.4, 'aucune') : 'aucune';
   av.chapeau = parfois('chapeau', 0.65, 'aucun');
   av.visage = parfois('visage', 0.35, 'aucun');
   av.compagnon = parfois('compagnon', 0.4, 'aucun');
@@ -106,7 +136,24 @@ function rr(ctx, x, y, w, h, r) {
   ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
 }
 
-const LONGS = ['robe', 'bure', 'mage'];
+const LONGS = ['robe', 'bure', 'mage', 'dame'];
+
+/**
+ * Sous un couvre-chef, les cheveux s'arrêtent à son bord : rien ne doit dépasser au-dessus.
+ * Valeur = hauteur du bord par rapport au centre de la tête (on garde les cheveux plus bas).
+ */
+const BORD_CHAPEAU = {
+  paille: -8, bonnet: -5, beret: -6, bandana: -5, plume: -6, tricorne: -7, haut: -8, toque: -7,
+  pointu: -8, casque: -5, viking: -6, masque_loup: -6, coiffe: -4,
+};
+function sousLeChapeau(ctx, chapeau, hy, dessin) {
+  const bord = BORD_CHAPEAU[chapeau];
+  if (bord == null) return dessin();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-80, hy + bord, 160, 200); ctx.clip();
+  dessin();
+  ctx.restore();
+}
 
 /**
  * Dessine un personnage, les pieds en (0,0). Hauteur ≈ 70 unités.
@@ -143,7 +190,7 @@ function drawAvatar(ctx, av, o = {}) {
     ctx.fillStyle = shade(tenue, -0.25);
     ctx.beginPath(); ctx.ellipse(0, by + 1, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
   }
-  if (a.chapeau !== 'capuche') {
+  if (a.chapeau !== 'capuche') sousLeChapeau(ctx, a.chapeau, hy, () => {
     ctx.fillStyle = cheveux;
     if (a.cheveux === 'long' || a.cheveux === 'meche') { rr(ctx, -13, hy - 4, 26, a.cheveux === 'long' ? 26 : 18, 8); ctx.fill(); }
     if (a.cheveux === 'carre') { rr(ctx, -15, hy - 8, 30, 20, 9); ctx.fill(); }
@@ -163,14 +210,24 @@ function drawAvatar(ctx, av, o = {}) {
         ctx.beginPath(); ctx.ellipse(s * (17 + q * s * 0.3), hy + 2 + q, 5, 9, s * 0.5, 0, Math.PI * 2); ctx.fill();
       }
     }
-  }
+  });
 
-  // --- jambes
+  // --- jambes (ou jupe)
+  const femme = a.genre === 'femme';
   const pas = (o.marche || 0) * Math.sin(t * 10);
   ctx.fillStyle = a.couleurBas;
   if (!LONGS.includes(a.tenue)) {
-    rr(ctx, -8, -16, 6.5, 14 + pas * 2, 2); ctx.fill();
-    rr(ctx, 1.5, -16, 6.5, 14 - pas * 2, 2); ctx.fill();
+    if (femme) {
+      const v = Math.sin(t * 1.7 + seed) * 0.8 + pas * 1.5;
+      ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(10, -20);
+      ctx.quadraticCurveTo(13 + v, -10, 14 + v, -3); ctx.quadraticCurveTo(0, -1, -14 + v, -3);
+      ctx.quadraticCurveTo(-13 + v, -10, -10, -20); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      ctx.beginPath(); ctx.moveTo(3, -20); ctx.lineTo(10, -20); ctx.quadraticCurveTo(13 + v, -10, 14 + v, -3); ctx.lineTo(6 + v, -2.5); ctx.fill();
+    } else {
+      rr(ctx, -8, -16, 6.5, 14 + pas * 2, 2); ctx.fill();
+      rr(ctx, 1.5, -16, 6.5, 14 - pas * 2, 2); ctx.fill();
+    }
   }
   ctx.fillStyle = '#24170f';
   rr(ctx, -9.5, -4 + pas * 2, 9, 4.5, 2); ctx.fill();
@@ -211,7 +268,7 @@ function drawAvatar(ctx, av, o = {}) {
 
   drawVisage(ctx, a, hy, t, seed, regard, o.parle);
   drawBarbe(ctx, a.barbe, hy, cheveux, o.parle ? Math.abs(Math.sin(t * 17)) : 0, t, seed);
-  if (a.chapeau !== 'capuche') drawCheveux(ctx, a.cheveux, hy, cheveux, t, seed);
+  if (a.chapeau !== 'capuche') sousLeChapeau(ctx, a.chapeau, hy, () => drawCheveux(ctx, a.cheveux, hy, cheveux, t, seed));
   drawChapeau(ctx, a.chapeau, hy, tenue, t, seed);
   if (['corbeau', 'chouette', 'colombe'].includes(a.compagnon)) drawEpaule(ctx, a.compagnon, by, t, seed);
   ctx.restore();
@@ -227,6 +284,13 @@ function drawCorps(ctx, a, by, t, seed, tenue, tenueSombre, chemise) {
   ctx.beginPath();
   if (tn === 'robe') {
     ctx.moveTo(-9, by); ctx.lineTo(9, by); ctx.lineTo(15, -3); ctx.quadraticCurveTo(0, 0, -15, -3);
+  } else if (tn === 'dame') { // taille fine, jupe en cloche jusqu'au sol
+    const v = Math.sin(t * 1.5 + seed) * 0.7;
+    ctx.moveTo(-9, by); ctx.lineTo(9, by); ctx.lineTo(7, -21);
+    ctx.quadraticCurveTo(16 + v, -12, 18 + v, -1); ctx.quadraticCurveTo(0, 2, -18 + v, -1);
+    ctx.quadraticCurveTo(-16 + v, -12, -7, -21);
+  } else if (tn === 'corsage') { // le corsage s'arrête à la taille, la jupe est dessinée dessous
+    ctx.moveTo(-9, by); ctx.lineTo(9, by); ctx.lineTo(7.5, -19); ctx.lineTo(-7.5, -19);
   } else if (tn === 'bure' || tn === 'mage') {
     ctx.moveTo(-10, by); ctx.lineTo(10, by); ctx.lineTo(14, -2); ctx.lineTo(-14, -2);
   } else if (tn === 'manteau') {
@@ -240,10 +304,25 @@ function drawCorps(ctx, a, by, t, seed, tenue, tenueSombre, chemise) {
   ctx.closePath(); ctx.fill();
   // ombrage latéral
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
-  const bas = LONGS.includes(tn) ? -3 : tn === 'manteau' ? -7 : -14;
+  const bas = LONGS.includes(tn) ? -3 : tn === 'manteau' ? -7 : tn === 'corsage' ? -19 : -14;
   ctx.beginPath(); ctx.moveTo(4, by); ctx.lineTo(10, by); ctx.lineTo(LONGS.includes(tn) ? 14.5 : 12, bas); ctx.lineTo(6, bas); ctx.fill();
 
   switch (tn) {
+    case 'corsage': // chemise blanche à l'encolure, laçage croisé
+      ctx.fillStyle = chemise;
+      ctx.beginPath(); ctx.moveTo(-8, by); ctx.lineTo(8, by); ctx.lineTo(4, by + 6); ctx.lineTo(-4, by + 6); ctx.fill();
+      ctx.strokeStyle = '#efe0b8'; ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) { const y = by + 8 + i * 3; ctx.moveTo(-2, y); ctx.lineTo(2, y + 3); ctx.moveTo(2, y); ctx.lineTo(-2, y + 3); }
+      ctx.stroke();
+      break;
+    case 'dame':
+      ctx.fillStyle = shade(tenue, 0.25);
+      ctx.beginPath(); ctx.moveTo(-8, by); ctx.lineTo(8, by); ctx.lineTo(0, by + 7); ctx.fill();
+      ctx.fillStyle = '#d8b25a'; ctx.fillRect(-7.5, -22, 15, 2.2);
+      ctx.strokeStyle = 'rgba(0,0,0,0.15)'; ctx.lineWidth = 0.8;
+      for (const x of [-8, -3, 3, 8]) { ctx.beginPath(); ctx.moveTo(x * 0.6, -20); ctx.lineTo(x * 1.6, -2); ctx.stroke(); }
+      break;
     case 'tablier':
       ctx.fillStyle = '#efe6d2';
       rr(ctx, -7, by + 8, 14, 20, 3); ctx.fill();
@@ -300,7 +379,7 @@ function drawCorps(ctx, a, by, t, seed, tenue, tenueSombre, chemise) {
       ctx.beginPath(); ctx.arc(3, by + 6, 2.4, 0.6, 5.6); ctx.fill();
       break;
   }
-  if (!LONGS.includes(tn) && tn !== 'manteau' && tn !== 'noble') { // ceinture
+  if (!LONGS.includes(tn) && !['manteau', 'noble', 'corsage'].includes(tn)) { // ceinture
     ctx.fillStyle = '#2b1c12'; ctx.fillRect(-11.5, -19, 23, 3.2);
     ctx.fillStyle = '#c9a44c'; ctx.fillRect(-2, -19.3, 4, 3.8);
   }
@@ -333,6 +412,13 @@ function drawVisage(ctx, a, hy, t, seed, regard, parle) {
     ctx.beginPath(); ctx.arc(-4.5 + ex, hy + 1, 1.9, 0, 7); ctx.arc(4.5 + ex, hy + 1, 1.9, 0, 7); ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc(-3.8 + ex, hy, 0.6, 0, 7); ctx.arc(5.2 + ex, hy, 0.6, 0, 7); ctx.fill();
+    if (a.genre === 'femme') { // cils
+      ctx.strokeStyle = '#2b1d14'; ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-7, hy - 1.6); ctx.lineTo(-8.6, hy - 3); ctx.moveTo(-6.2, hy - 2.4); ctx.lineTo(-7.2, hy - 4);
+      ctx.moveTo(7, hy - 1.6); ctx.lineTo(8.6, hy - 3); ctx.moveTo(6.2, hy - 2.4); ctx.lineTo(7.2, hy - 4);
+      ctx.stroke();
+    }
   }
   // sourcils selon l'expression
   ctx.strokeStyle = a.cheveux === 'chauve' || a.cheveux === 'rase' ? shade(a.peau, -0.4) : a.couleurCheveux; ctx.lineWidth = 1.5;
@@ -345,8 +431,9 @@ function drawVisage(ctx, a, hy, t, seed, regard, parle) {
   // joues
   ctx.fillStyle = a.visage === 'joues' ? 'rgba(235,80,90,0.45)' : 'rgba(220,90,80,0.22)';
   ctx.beginPath(); ctx.arc(-7.5, hy + 5, a.visage === 'joues' ? 3 : 2.4, 0, 7); ctx.arc(7.5, hy + 5, a.visage === 'joues' ? 3 : 2.4, 0, 7); ctx.fill();
-  // bouche
-  ctx.fillStyle = '#6b2a22'; ctx.strokeStyle = '#6b2a22'; ctx.lineWidth = 1.2;
+  // bouche (lèvres rosées pour une femme)
+  const levres = a.genre === 'femme' ? '#a8384a' : '#6b2a22';
+  ctx.fillStyle = levres; ctx.strokeStyle = levres; ctx.lineWidth = a.genre === 'femme' ? 1.5 : 1.2;
   if (parle) {
     const ouv = 1 + Math.abs(Math.sin(t * 17)) * 2.4;
     ctx.beginPath(); ctx.ellipse(0, hy + 7, 2.4, ouv, 0, 0, 7); ctx.fill();
@@ -505,6 +592,26 @@ function drawChapeau(ctx, h, hy, tenue, t, seed) {
       ctx.quadraticCurveTo(-17, hy - 18, 0, hy - 19); ctx.quadraticCurveTo(17, hy - 18, 15, hy + 9);
       ctx.lineTo(11, hy + 6); ctx.quadraticCurveTo(12, hy - 12, 0, hy - 12); ctx.quadraticCurveTo(-12, hy - 12, -11, hy + 6);
       ctx.closePath(); ctx.fill();
+      return;
+    }
+    case 'coiffe': // bonnet de lin blanc noué, bordé d'un petit volant
+      ctx.fillStyle = '#efe8da';
+      ctx.beginPath(); ctx.ellipse(0, hy - 5, 14, 10.5, 0, Math.PI, 0); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-14, hy - 5); ctx.quadraticCurveTo(-15, hy + 3, -12, hy + 6); ctx.lineTo(-10.5, hy - 3); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(14, hy - 5); ctx.quadraticCurveTo(15, hy + 3, 12, hy + 6); ctx.lineTo(10.5, hy - 3); ctx.fill();
+      ctx.fillStyle = '#fbf7ee';
+      for (let i = -6; i <= 6; i++) { ctx.beginPath(); ctx.arc(i * 2.1, hy - 4.5 - Math.cos(i / 6) * 1.2, 1.6, 0, 7); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 0.7;
+      ctx.beginPath(); ctx.ellipse(0, hy - 6, 11, 7.5, 0, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      return;
+    case 'diademe': {
+      const brille = 0.5 + Math.sin(t * 3 + seed) * 0.5;
+      ctx.strokeStyle = '#e3bd3a'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(0, hy - 6, 12.5, 5, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+      ctx.fillStyle = '#e3bd3a';
+      ctx.beginPath(); ctx.moveTo(-3, hy - 10.5); ctx.lineTo(0, hy - 15); ctx.lineTo(3, hy - 10.5); ctx.fill();
+      ctx.fillStyle = `rgba(90,170,255,${0.75 + brille * 0.25})`;
+      ctx.beginPath(); ctx.arc(0, hy - 11.5, 1.5, 0, 7); ctx.fill();
       return;
     }
     case 'paille':
