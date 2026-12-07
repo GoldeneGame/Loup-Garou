@@ -664,6 +664,10 @@ impl Game {
         match kind {
             "chat" => self.chat(pid, msg["ch"].as_str().unwrap_or(""), msg["text"].as_str().unwrap_or("")),
             "profile" => {
+                // pendant une partie, chacun garde l'apparence qu'il avait au lancement
+                if self.phase != Phase::Lobby {
+                    return err("On ne change pas de tenue en pleine partie : attends le retour sur la place.");
+                }
                 let avatar = clean_avatar(&msg["avatar"]);
                 if let Some(p) = self.pm(pid) {
                     p.avatar = avatar;

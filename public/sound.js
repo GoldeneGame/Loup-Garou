@@ -1,6 +1,6 @@
 'use strict';
 /* Ambiance sonore générée en direct (aucun fichier) : une musique médiévale qui suit la partie
-   (luth et bourdon le jour, flûte sombre la nuit, tambour pendant le vote), plus les effets :
+   (harpe, pipeau et oiseaux le jour, flûte sombre la nuit, luth et tambour pendant le vote), plus les effets :
    hurlements, cloche de l'aube, glas, battement de cœur des loups. */
 const Sound = (() => {
   let ac = null, master = null, musique = null, reverb = null, bourdon = null;
@@ -12,8 +12,10 @@ const Sound = (() => {
   const hz = (demi) => RE * Math.pow(2, demi / 12);
   // chaque ambiance : tempo (s par temps), gamme, accords (demi-tons depuis ré), couleur, instrument
   const MODES = {
-    jour: { temps: 0.6, gamme: [0, 2, 3, 5, 7, 9, 10], accords: [[0, 3, 7], [-2, 2, 5], [-4, 0, 3], [-2, 2, 5]], filtre: 1500, densite: 0.55, voix: 'luth', bourdon: 0.05 },
-    nuit: { temps: 0.95, gamme: [0, 1, 3, 5, 7, 8, 10], accords: [[0, 3, 7], [-4, 0, 3], [-7, -4, 0], [-5, -1, 2]], filtre: 650, densite: 0.3, voix: 'flute', bourdon: 0.08 },
+    // le jour : un village paisible — ré majeur, harpe et pipeau, nappe feutrée, oiseaux au loin
+    jour: { temps: 0.78, gamme: [0, 2, 4, 5, 7, 9, 11], accords: [[0, 4, 7], [-7, -3, 0], [-3, 0, 4], [-5, -1, 2]], filtre: 1100, densite: 0.38, voix: 'harpe', bourdon: 0.012, doux: true, oiseaux: true },
+    // la nuit : suspense — phrygien, accords qui grincent, cordes en trémolo, cœur qui bat, loups qui rôdent
+    nuit: { temps: 1.05, gamme: [0, 1, 3, 5, 7, 8, 10], accords: [[0, 3, 7], [1, 5, 8], [0, 3, 6], [-5, -2, 1]], filtre: 600, densite: 0.2, voix: 'flute', bourdon: 0.1, suspense: true },
     vote: { temps: 0.5, gamme: [0, 2, 3, 5, 7, 8, 11], accords: [[0, 3, 7], [0, 3, 7], [-4, 0, 3], [-5, -1, 2]], filtre: 1000, densite: 0.45, voix: 'luth', bourdon: 0.07, tambour: true },
   };
 
@@ -66,14 +68,14 @@ const Sound = (() => {
     return g;
   }
 
-  function nappe(freqs, t, dur, filtre) {
-    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filtre * 0.6; f.Q.value = 0.5;
-    const g = ac.createGain();
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.03, t + dur * 0.3);
-    g.gain.setValueAtTime(0.03, t + dur * 0.75); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.6);
+  function nappe(freqs, t, dur, filtre, doux = false) {
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filtre * (doux ? 0.5 : 0.6); f.Q.value = 0.5;
+    const g = ac.createGain(), vol = doux ? 0.022 : 0.03;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.3);
+    g.gain.setValueAtTime(vol, t + dur * 0.75); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.6);
     f.connect(g).connect(musique);
     for (const fr of freqs) for (const d of [-6, 6]) {
-      const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.detune.value = d;
+      const o = ac.createOscillator(); o.type = doux ? 'triangle' : 'sawtooth'; o.frequency.value = fr; o.detune.value = d;
       o.connect(f); o.start(t); o.stop(t + dur + 0.7);
     }
   }
@@ -87,6 +89,130 @@ const Sound = (() => {
       const o = ac.createOscillator(); o.type = type; o.frequency.value = fr * mul;
       const gv = ac.createGain(); gv.gain.value = v;
       o.connect(gv).connect(f); o.start(t); o.stop(t + 1.7);
+    }
+  }
+
+  /** Corde pincée douce, longue résonance : la harpe du jour. */
+  function harpe(fr, t, vol) {
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1900; f.Q.value = 0.3;
+    const g = env(t, 0.008, vol, 2.6);
+    f.connect(g).connect(musique);
+    for (const [type, mul, v] of [['sine', 1, 1], ['triangle', 2, 0.18], ['sine', 3, 0.06]]) {
+      const o = ac.createOscillator(); o.type = type; o.frequency.value = fr * mul;
+      const gv = ac.createGain(); gv.gain.value = v;
+      o.connect(gv).connect(f); o.start(t); o.stop(t + 2.7);
+    }
+  }
+
+  /** Quelques gazouillis d'oiseau, au loin. */
+  function oiseau(t) {
+    const base = 2300 + Math.random() * 1400, n = 2 + (Math.random() * 4 | 0);
+    for (let i = 0; i < n; i++) {
+      const ti = t + i * (0.09 + Math.random() * 0.07);
+      const o = ac.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(base * (0.9 + Math.random() * 0.2), ti);
+      o.frequency.exponentialRampToValueAtTime(base * (1.15 + Math.random() * 0.35), ti + 0.06);
+      const g = env(ti, 0.01, 0.012, 0.09);
+      o.connect(g).connect(musique); o.start(ti); o.stop(ti + 0.1);
+    }
+  }
+
+  // ------------------------------------------------------------- la nuit qui fait peur
+  let bruitBuf = null;
+  function bruit() {
+    if (!bruitBuf) {
+      bruitBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+      const d = bruitBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const s = ac.createBufferSource(); s.buffer = bruitBuf; s.loop = true;
+    return s;
+  }
+
+  /** Cordes graves en trémolo sur une seconde mineure, qui enflent : la tension monte. */
+  function tremolo(freqs, t, dur) {
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.026, t + dur * 0.85); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.3);
+    const mod = ac.createGain(); mod.gain.value = 0.5;
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 7; lg.gain.value = 0.5;
+    lfo.connect(lg).connect(mod.gain);
+    f.connect(mod).connect(g).connect(musique);
+    for (const fr of freqs) for (const d of [-8, 8]) {
+      const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.detune.value = d;
+      o.connect(f); o.start(t); o.stop(t + dur + 0.4);
+    }
+    lfo.start(t); lfo.stop(t + dur + 0.4);
+  }
+
+  /** Un battement sourd, comme un cœur qui cogne dans la poitrine. */
+  function pulsation(t, vol) {
+    for (const [dt, v] of [[0, vol], [0.27, vol * 0.65]]) {
+      const o = ac.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(58, t + dt); o.frequency.exponentialRampToValueAtTime(36, t + dt + 0.3);
+      const g = env(t + dt, 0.01, v, 0.4);
+      o.connect(g).connect(musique); o.start(t + dt); o.stop(t + dt + 0.45);
+    }
+  }
+
+  /** Un loup-garou hurle au loin, étouffé par la forêt. */
+  function hurlementLointain(t) {
+    const base = 250 + Math.random() * 90, dur = 3 + Math.random() * 1.5;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1100;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 0.5);
+    g.gain.setValueAtTime(0.05, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    f.connect(g).connect(musique);
+    for (const [type, mul, v] of [['sawtooth', 1, 0.35], ['sine', 2, 0.6], ['sine', 1, 0.5]]) {
+      const o = ac.createOscillator(); o.type = type;
+      const fr = o.frequency, b = base * mul;
+      fr.setValueAtTime(b, t); fr.linearRampToValueAtTime(b * 1.5, t + 0.7);
+      fr.linearRampToValueAtTime(b * 1.42, t + dur * 0.7); fr.linearRampToValueAtTime(b * 0.85, t + dur);
+      const vib = ac.createOscillator(), vg = ac.createGain(); vib.frequency.value = 5.5; vg.gain.value = b * 0.012;
+      vib.connect(vg).connect(fr);
+      const gv = ac.createGain(); gv.gain.value = v;
+      o.connect(gv).connect(f);
+      for (const x of [o, vib]) { x.start(t); x.stop(t + dur + 0.1); }
+    }
+  }
+
+  /** Un grognement rauque, tout proche, dans l'ombre. */
+  function grognement(t) {
+    const dur = 1.2 + Math.random() * 0.8;
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 170; f.Q.value = 2.5;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.11, t + 0.25);
+    g.gain.setValueAtTime(0.11, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    f.connect(g).connect(musique);
+    const n = bruit(), ng = ac.createGain(); ng.gain.value = 0.6; n.connect(ng).connect(f);
+    const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 62 + Math.random() * 18;
+    const wob = ac.createOscillator(), wg = ac.createGain(); wob.frequency.value = 11 + Math.random() * 6; wg.gain.value = 9;
+    wob.connect(wg).connect(o.frequency);
+    // le grondement monte et retombe, comme une respiration de bête
+    const am = ac.createGain(); am.gain.value = 0.6;
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 2.2; lg.gain.value = 0.4;
+    lfo.connect(lg).connect(am.gain);
+    o.connect(am).connect(f);
+    for (const x of [n, o, wob, lfo]) { x.start(t); x.stop(t + dur + 0.1); }
+  }
+
+  /** Le vent qui siffle entre les maisons. */
+  function vent(t, dur) {
+    const n = bruit();
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(320, t); f.frequency.linearRampToValueAtTime(760, t + dur * 0.5); f.frequency.linearRampToValueAtTime(300, t + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.03, t + dur * 0.45); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    n.connect(f).connect(g).connect(musique); n.start(t); n.stop(t + dur + 0.1);
+  }
+
+  /** Une chouette, quelque part dans un arbre. */
+  function hibou(t) {
+    for (const [dt, d] of [[0, 0.32], [0.55, 0.5]]) {
+      const o = ac.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(400, t + dt); o.frequency.linearRampToValueAtTime(355, t + dt + d);
+      const g = env(t + dt, 0.05, 0.022, d + 0.05);
+      o.connect(g).connect(musique); o.start(t + dt); o.stop(t + dt + d + 0.1);
     }
   }
 
@@ -124,9 +250,26 @@ const Sound = (() => {
     const acc = m.accords[mesure % m.accords.length];
     mesure++;
     if (!on) return;
-    nappe(acc.map((d) => hz(d - 12)), t0, dur, m.filtre);
+    nappe(acc.map((d) => hz(d - 12)), t0, dur, m.filtre, m.doux);
     const basse = hz(acc[0] - 24);
     if (m.voix === 'luth') { luth(basse, t0, 0.09, 500); luth(basse, t0 + tp * 4, 0.06, 500); }
+    if (m.voix === 'harpe') {
+      // arpège tranquille de l'accord, à la main gauche
+      harpe(basse, t0, 0.07);
+      acc.forEach((d, i) => harpe(hz(d - 12), t0 + (2 + i) * tp, 0.035));
+    }
+    if (m.oiseaux && Math.random() < 0.55) oiseau(t0 + Math.random() * dur);
+    if (m.suspense) {
+      tremolo([hz(acc[0] - 24), hz(acc[0] - 23)], t0, dur);
+      pulsation(t0, 0.13); pulsation(t0 + tp * 4, 0.1);
+      // la forêt n'est jamais tout à fait silencieuse…
+      const quand = () => t0 + Math.random() * dur * 0.7;
+      const r = Math.random();
+      if (r < 0.3) hurlementLointain(quand());
+      else if (r < 0.55) grognement(quand());
+      if (Math.random() < 0.35) vent(t0 + Math.random() * dur * 0.4, 4 + Math.random() * 3);
+      if (Math.random() < 0.15) hibou(quand());
+    }
     if (m.tambour) for (const b of [0, 3, 6]) tambour(t0 + b * tp, b ? 0.18 : 0.28);
     const deg = m.gamme.length;
     for (let b = 0; b < 8; b++) {
@@ -145,6 +288,10 @@ const Sound = (() => {
       if (m.voix === 'flute') {
         flute(fr, t0 + b * tp, tp * (fort ? 3 : 1.8), 0.05);
         b += fort ? 2 : 1;
+      } else if (m.voix === 'harpe') {
+        // la mélodie à la harpe, et parfois un pipeau qui chante une phrase plus longue
+        if (Math.random() < 0.25) { flute(fr * 2, t0 + b * tp, tp * 2.5, 0.022); b += 1; }
+        else harpe(fr * 2, t0 + b * tp, 0.045);
       } else {
         luth(fr, t0 + b * tp, 0.07, m.filtre);
         if (Math.random() < 0.3 && b < 7) luth(fr * (Math.random() < 0.5 ? 1.122 : 0.891), t0 + (b + 0.5) * tp, 0.04, m.filtre);

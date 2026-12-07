@@ -149,6 +149,11 @@ body.avec-passer #action { bottom: 62px; }
 #action .puces { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
 #action .puces button { padding: 5px 10px; font-size: 13px; }
 #action .boutons { display: flex; justify-content: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+#action.compact { min-width: 0; padding: 7px 12px; display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; justify-content: center; text-align: left; }
+#action.compact .titre { font-size: 15px; margin: 0; white-space: nowrap; }
+#action.compact .info { font-size: 12px; margin: 0; }
+#action.compact .boutons { margin: 0; flex: none; }
+#action.compact .boutons button { padding: 5px 10px; font-size: 13px; }
 #action .urne { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; max-height: 30vh; overflow-y: auto; font-size: 14px; }
 #action .bulletin { padding: 3px 10px; border-radius: 6px; background: rgba(241,224,182,.08); }
 #action .bulletin.nouveau { animation: deplie .45s ease-out; background: rgba(241,224,182,.2); }

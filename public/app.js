@@ -148,6 +148,9 @@ function rendreBandeau() {
   document.body.classList.toggle('avec-passer', passer);
   $('#bArreter').classList.toggle('hidden', !hote || S.phase === 'lobby');
   $('#bInviter').classList.toggle('hidden', !hote);
+  // le personnage ne se modifie que sur la place, entre deux parties
+  $('#bPerso').classList.toggle('hidden', S.phase !== 'lobby');
+  if (S.phase !== 'lobby' && editionSeule && !$('#accueil').classList.contains('hidden')) $('#accueil').classList.add('hidden');
   $('#bHote').classList.toggle('hidden', hote);
   $('#bSon').textContent = Sound.on ? '🔊' : '🔇';
 }
@@ -355,9 +358,23 @@ function canaux() {
 }
 const NOMS_CANAUX = { village: '💬 Village', chuchote: '🤫 Chuchoter', loups: '🐺 Loups', espion: '👁 Espionnage', morts: '👻 Morts', journal: '📜 Journal', carnet: '📓 Carnet' };
 
+// L'état arrive plusieurs fois par seconde (chaque pas pendant le débat) : on ne redessine
+// les onglets et les messages que s'ils ont vraiment changé, sinon le chat clignote et saute.
+let cleOnglets = '', cleChat = '';
 function rendreOnglets() {
   const liste = [...canaux(), 'journal', 'carnet'];
   if (!liste.includes(onglet)) onglet = 'village';
+  const cle = [liste.join(','), onglet, enPartie(), JSON.stringify(nonLus)].join('|');
+  if (cle !== cleOnglets) { cleOnglets = cle; dessinerOnglets(liste); }
+  const estChat = !['journal', 'carnet'].includes(onglet);
+  $('#vueChat').classList.toggle('hidden', !estChat);
+  $('#vueJournal').classList.toggle('hidden', onglet !== 'journal');
+  $('#vueCarnet').classList.toggle('hidden', onglet !== 'carnet');
+  if (estChat) { rendreChat(); majSaisie(); }
+  Village.setPortee(onglet === 'chuchote' && S?.phase === 'debat');
+}
+
+function dessinerOnglets(liste) {
   const nav = $('#onglets');
   nav.innerHTML = '';
   for (const o of liste) {
@@ -367,12 +384,6 @@ function rendreOnglets() {
     b.onclick = () => { onglet = o; nonLus[o] = 0; rendreOnglets(); };
     nav.append(b);
   }
-  const estChat = !['journal', 'carnet'].includes(onglet);
-  $('#vueChat').classList.toggle('hidden', !estChat);
-  $('#vueJournal').classList.toggle('hidden', onglet !== 'journal');
-  $('#vueCarnet').classList.toggle('hidden', onglet !== 'carnet');
-  if (estChat) { rendreChat(); majSaisie(); }
-  Village.setPortee(onglet === 'chuchote' && S?.phase === 'debat');
 }
 
 function peutEcrire(ch) {
@@ -399,13 +410,22 @@ function majSaisie() {
     : m && !m.alive ? 'Les morts ne parlent plus aux vivants…' : 'Chut… le village dort.';
 }
 
+/** Ce qui change quand les messages de l'onglet affiché changent. */
+function cleDuChat(msgs) { return onglet + '|' + prevEpoch + '|' + msgs.length + '|' + (msgs.length ? msgs[msgs.length - 1].text : ''); }
 function rendreChat() {
   const box = $('#messages');
   if (!box) return;
+  const tous = chat.filter((m) => m.ch === onglet), msgs = tous.slice(-150);
+  const cle = cleDuChat(tous);
+  if (cle === cleChat) return;
+  const autreOnglet = !cleChat.startsWith(onglet + '|');
+  cleChat = cle;
+  // on reste là où le joueur lisait, sauf s'il était déjà en bas (ou qu'il change d'onglet)
   const bas = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  const haut = box.scrollTop;
   box.innerHTML = '';
-  for (const m of chat.filter((m) => m.ch === onglet).slice(-150)) box.append(ligneMessage(m));
-  if (bas || true) box.scrollTop = box.scrollHeight;
+  for (const m of msgs) box.append(ligneMessage(m));
+  box.scrollTop = bas || autreOnglet ? box.scrollHeight : haut;
 }
 function ligneMessage(m) {
   const cls = 'msg ' + m.ch + (m.from === meId ? ' moi' : '');
@@ -421,7 +441,10 @@ function nouveauMessage(m) {
   if (m.from && (m.ch === 'village' || m.ch === 'loups')) Village.bubble(m.from, m.text);
   if (m.ch === onglet) {
     const box = $('#messages');
-    box.append(ligneMessage(m)); box.scrollTop = box.scrollHeight;
+    const bas = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    box.append(ligneMessage(m));
+    if (bas || m.from === meId) box.scrollTop = box.scrollHeight;
+    cleChat = cleDuChat(chat.filter((x) => x.ch === onglet)); // déjà affiché : inutile de tout redessiner
   } else { nonLus[m.ch] = (nonLus[m.ch] || 0) + 1; rendreOnglets(); }
 }
 
@@ -452,6 +475,9 @@ function rendreCarnet() {
   const box = $('#vueCarnet');
   if (notes.length > nbNotes && nbNotes > 0 && onglet !== 'carnet') { nonLus.carnet = (nonLus.carnet || 0) + notes.length - nbNotes; }
   if (notes.length > nbNotes && nbNotes > 0) toast(notes[notes.length - 1], true);
+  const cle = JSON.stringify(notes);
+  if (notes.length === nbNotes && box.dataset.cle === cle) return;
+  box.dataset.cle = cle;
   nbNotes = notes.length;
   box.innerHTML = notes.length ? '' : '<p class="attente">Ton carnet est vide. Les secrets que tu apprendras s\'inscriront ici.</p>';
   for (const n of notes) box.append(el('div', 'note', esc(n)));
@@ -805,11 +831,14 @@ function rendreAction() {
         const bx = el('div', 'boutons'); bx.append(b); contenu.push(bx);
       }
     } else if (k === 'debat') {
-      titre = '🗣 Débattez !';
+      // panneau réduit : on doit voir la place pendant qu'on se promène
+      box.classList.add('compact');
       const prets = S.players.filter((p) => p.ready).length, vivants = S.players.filter((p) => p.alive && !p.spectator).length;
-      info = `Promène-toi dans le village avec les <b>flèches</b> (ou ZQSD), accuse, défends-toi… <b>Espace</b> : t'asseoir sur le rondin le plus proche. Le vote commence dès que tout le monde est assis autour du puits (${prets}/${vivants}).<br>🤫 Onglet <b>Chuchoter</b> : seuls ceux qui sont tout près de toi t'entendent… mais tout le monde vous voit faire.`;
+      titre = `🗣 Débat · ${prets}/${vivants} assis`;
+      info = '<b>Flèches</b>/ZQSD : marcher · <b>Espace</b> : s\'asseoir · 🤫 <b>Chuchoter</b> : à portée seulement';
       const r = Village.monRondin();
-      const b = el('button', a.ready ? 'actif' : 'principal', a.ready ? '🚶 Me lever et me promener' : "🪵 M'asseoir sur mon rondin");
+      const b = el('button', a.ready ? 'actif' : 'principal', a.ready ? '🚶 Me lever' : "🪵 M'asseoir");
+      b.title = a.ready ? 'Se lever et se promener' : "S'asseoir sur mon rondin : le vote commence quand tout le monde est assis";
       b.disabled = !a.ready && r && !r.libre;
       b.onclick = () => {
         if (a.ready) { const m = S.players.find((p) => p.id === meId); Village.aller((m?.pos?.[0] ?? r.x) * 0.8, (m?.pos?.[1] ?? r.y) * 0.8, null); }
@@ -1046,7 +1075,10 @@ $('#accueil').addEventListener('click', (e) => { if (e.target.id === 'accueil' &
 
 // ================================================================= boutons du bandeau
 
-$('#bPerso').onclick = () => ouvrirCreation(true);
+$('#bPerso').onclick = () => {
+  if (S && S.phase !== 'lobby') return toast('On ne change pas de tenue en pleine partie : attends le retour sur la place.');
+  ouvrirCreation(true);
+};
 $('#bSon').onclick = () => { Sound.start(); Sound.toggle(); rendreBandeau(); };
 {
   const r = $('#volMusique input');
