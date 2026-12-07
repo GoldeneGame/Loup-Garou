@@ -96,6 +96,10 @@ pub struct Settings {
     pub duree_debat: u32,
     pub duree_vote: u32,
     pub hote_joue: bool,
+    /// Les voix restent secrètes pendant le vote, puis sont dépouillées une à une.
+    pub vote_secret: bool,
+    /// Pendant la nuit des loups, les villageois peuvent guetter à leur fenêtre.
+    pub guetteurs: bool,
 }
 
 impl Default for Settings {
@@ -117,6 +121,8 @@ impl Default for Settings {
             duree_debat: 180,
             duree_vote: 60,
             hote_joue: true,
+            vote_secret: true,
+            guetteurs: true,
         }
     }
 }
@@ -190,10 +196,15 @@ pub enum Phase {
     Election,
     Debat,
     Vote,
+    Depouillement,
     Departage,
     Verdict,
     Fin,
 }
+
+/// Dépouillement : pause avant le premier bulletin, puis un bulletin toutes les… (secondes).
+const DEPOUILLEMENT_DEBUT: f32 = 2.0;
+const DEPOUILLEMENT_PAS: f32 = 1.6;
 
 /// Ordre des réveils pendant la nuit.
 const NUIT: [Phase; 11] = [
@@ -254,6 +265,8 @@ pub struct Player {
     pos: Option<(f32, f32)>,
     siege: Option<usize>,
     parti_depuis: Option<Instant>,
+    /// Ce que dit sa pierre tombale (« Exécuté·e au jour 2 »…).
+    epitaphe: Option<String>,
 }
 
 impl Player {
@@ -279,6 +292,9 @@ struct ChatMsg {
     from: Option<u32>,
     name: String,
     text: String,
+    /// Chuchotement : seuls ces joueurs l'entendent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    to: Option<Vec<u32>>,
 }
 
 pub struct Game {
@@ -331,6 +347,12 @@ pub struct Game {
     chat: Vec<ChatMsg>,
     chat_epoch: u32,
     winners: Option<(String, Vec<u32>)>,
+    /// Les bulletins, dans l'ordre où on les dépouille.
+    urne: Vec<(u32, u32)>,
+    /// Qui a déjà guetté à sa fenêtre cette nuit.
+    guetteurs: HashSet<u32>,
+    /// Le récit de la partie, révélé à la fin.
+    chronique: Vec<String>,
 }
 
 type R = Result<(), String>;
@@ -382,6 +404,9 @@ impl Game {
             chat: Vec::new(),
             chat_epoch: 0,
             winners: None,
+            urne: Vec::new(),
+            guetteurs: HashSet::new(),
+            chronique: Vec::new(),
         }
     }
 
@@ -502,6 +527,17 @@ impl Game {
             p.notes.push(txt);
         }
     }
+    /// Ajoute une ligne au récit de la partie (secret jusqu'à la fin).
+    fn conter(&mut self, text: String) {
+        self.chronique.push(text);
+    }
+
+    /// « Lucas (Voyante) » : le nom et le rôle du moment, pour le récit.
+    fn qui(&self, id: u32) -> String {
+        let role = self.p(id).and_then(|p| p.role).unwrap_or(Role::Villageois);
+        format!("{} ({})", self.name(id), role.nom())
+    }
+
     fn push_log(&mut self, text: String, kind: &str) {
         self.log.push(json!({ "t": text, "k": kind }));
     }
@@ -556,7 +592,7 @@ impl Game {
         };
         self.send(conn, &json!({ "type": "welcome", "id": pid, "token": token }));
         let me = self.p(pid);
-        let msgs: Vec<&ChatMsg> = self.chat.iter().filter(|m| self.can_read(me, m.ch)).collect();
+        let msgs: Vec<&ChatMsg> = self.chat.iter().filter(|m| self.can_read(me, m)).collect();
         self.send(conn, &json!({ "type": "chat_history", "msgs": msgs }));
     }
 
@@ -610,6 +646,7 @@ impl Game {
             pos: None,
             siege: None,
             parti_depuis: None,
+            epitaphe: None,
         });
         let txt = if spectator {
             format!("👁 {name} observe la partie.")
@@ -782,6 +819,42 @@ impl Game {
                 }
                 Ok(())
             }
+            ("guetter", Phase::Loups)
+                if self.settings.guetteurs && !my_role.is_some_and(Role::loup) && !mine(Role::PetiteFille) =>
+            {
+                if !self.guetteurs.insert(pid) {
+                    return err("Tu as déjà guetté cette nuit : mieux vaut ne pas tenter le diable.");
+                }
+                let mut rng = thread_rng();
+                let loups: Vec<u32> = self.alive_ids().into_iter().filter(|&i| self.is_wolf(i)).collect();
+                let Some(&w) = loups.choose(&mut rng) else {
+                    self.note(pid, "🪟 Tu guettes longtemps… la nuit est parfaitement calme.".into());
+                    return Ok(());
+                };
+                // la silhouette passe près d'une maison voisine de celle du loup (les maisons suivent l'ordre des rondins)
+                let assis: Vec<u32> = self.players.iter().filter(|p| p.en_jeu()).map(|p| p.id).collect();
+                let i = assis.iter().position(|&x| x == w).unwrap_or(0);
+                let n = assis.len().max(1);
+                let voisin = assis[if rng.gen_bool(0.5) { (i + 1) % n } else { (i + n - 1) % n }];
+                let txt = if voisin == pid {
+                    format!("🪟 Nuit {} : une silhouette s'est glissée tout près de ta propre maison…", self.night)
+                } else {
+                    format!("🪟 Nuit {} : tu as aperçu une silhouette se glisser près de la maison de {}.", self.night, self.name(voisin))
+                };
+                self.note(pid, txt);
+                self.send_player(pid, &json!({ "type": "ombre", "pres": voisin }));
+                // mais on peut se faire remarquer
+                if rng.gen_range(0..100) < 25 {
+                    let name = self.name(pid);
+                    for l in loups {
+                        if let Some(p) = self.pm(l) {
+                            p.notes.push(format!("👀 Un rideau a bougé : {name} vous épiait depuis sa fenêtre !"));
+                        }
+                    }
+                    self.note(pid, "😨 La silhouette s'est retournée vers ta fenêtre… elle t'a vu·e.".into());
+                }
+                Ok(())
+            }
             ("sorciere", Phase::Sorciere) if mine(Role::Sorciere) && !self.acted && !self.dummy => {
                 let save = msg["save"].as_bool().unwrap_or(false);
                 let kill = msg["kill"].as_u64().map(|x| x as u32);
@@ -857,6 +930,8 @@ impl Game {
             ("loup_noir", Phase::LoupNoir) if mine(Role::LoupNoir) && !self.dummy && !self.acted => {
                 if msg["infect"].as_bool().unwrap_or(false) && self.infection {
                     if let Some(v) = self.victim.take() {
+                        let txt = format!("La nuit {}, le Loup Noir mordit {} sans le tuer : la bête s'éveilla en lui·elle.", self.night, self.qui(v));
+                        self.conter(txt);
                         self.infection = false;
                         self.infecter(v);
                     }
@@ -999,27 +1074,71 @@ impl Game {
             "village" => ("village", libre || (me.spectator && me.host) || (me.vivant() && !ph.de_nuit())),
             "loups" => ("loups", !libre && me.vivant() && me.role.is_some_and(Role::loup) && ph.de_nuit()),
             "morts" => ("morts", !libre && (!me.alive || me.spectator)),
+            "chuchote" => ("chuchote", ph == Phase::Debat && me.vivant()),
             _ => return Ok(()),
         };
         if !ok {
             return err(match ch {
                 "village" if ph.de_nuit() => "Chut… c'est la nuit, le village dort.",
+                "chuchote" => "On ne chuchote que pendant le débat.",
                 _ => "Tu ne peux pas parler ici.",
             });
         }
-        let msg = ChatMsg { ch, from: Some(pid), name: me.name.clone(), text: text.clone() };
+        let to = if ch == "chuchote" {
+            let proches = self.a_portee(pid);
+            if proches.is_empty() {
+                return err("Personne n'est assez près pour t'entendre : approche-toi de quelqu'un.");
+            }
+            // tout le village voit qu'ils font des messes basses, sans entendre ce qu'ils disent
+            let mut ids = vec![pid];
+            ids.extend(&proches);
+            let v = json!({ "type": "chuchotement", "ids": ids }).to_string();
+            for c in self.conns.values() {
+                let _ = c.tx.send(v.clone());
+            }
+            Some(ids)
+        } else {
+            None
+        };
+        let msg = ChatMsg { ch, from: Some(pid), name: me.name.clone(), text: text.clone(), to };
         self.diffuse(msg);
         if ch == "loups" && ph == Phase::Loups && self.pf_spying {
-            self.diffuse(ChatMsg { ch: "espion", from: None, name: "Un loup".into(), text });
+            self.diffuse(ChatMsg { ch: "espion", from: None, name: "Un loup".into(), text, to: None });
         }
         Ok(())
+    }
+
+    /// Où se tient un joueur pendant le débat (en rayons du cercle, depuis le puits).
+    fn position(&self, id: u32) -> Option<(f32, f32)> {
+        let assis: Vec<&Player> = self.players.iter().filter(|p| !p.spectator).collect();
+        let i = assis.iter().position(|p| p.id == id)?;
+        if let Some(pos) = assis[i].pos {
+            return Some(pos);
+        }
+        // pas encore bougé : debout devant son rondin (comme le dessine le client)
+        let n = assis.len().max(1) as f32;
+        let a = std::f32::consts::FRAC_PI_2
+            + (i as f32 / n) * std::f32::consts::TAU
+            + if assis.len() % 2 == 0 { std::f32::consts::PI / n } else { 0.0 };
+        Some((a.cos() * 0.8, a.sin() * 0.8))
+    }
+
+    /// Les vivants assez proches pour entendre un chuchotement.
+    fn a_portee(&self, pid: u32) -> Vec<u32> {
+        const PORTEE: f32 = 0.42;
+        let Some((x, y)) = self.position(pid) else { return vec![] };
+        self.alive_ids()
+            .into_iter()
+            .filter(|&i| i != pid)
+            .filter(|&i| self.position(i).is_some_and(|(a, b)| ((a - x).powi(2) + ((b - y) * 1.3).powi(2)).sqrt() <= PORTEE))
+            .collect()
     }
 
     fn diffuse(&mut self, msg: ChatMsg) {
         let v = json!({ "type": "chat", "msg": &msg });
         let s = v.to_string();
         for c in self.conns.values() {
-            if self.can_read(c.player.and_then(|id| self.p(id)), msg.ch) {
+            if self.can_read(c.player.and_then(|id| self.p(id)), &msg) {
                 let _ = c.tx.send(s.clone());
             }
         }
@@ -1029,10 +1148,12 @@ impl Game {
         }
     }
 
-    fn can_read(&self, viewer: Option<&Player>, ch: &str) -> bool {
+    fn can_read(&self, viewer: Option<&Player>, msg: &ChatMsg) -> bool {
+        let ch = msg.ch;
         let Some(v) = viewer else { return ch == "village" };
         match ch {
             "village" => true,
+            "chuchote" => msg.to.as_ref().is_some_and(|t| t.contains(&v.id)) || (v.spectator && v.host),
             "loups" => (v.en_jeu() && v.role.is_some_and(Role::loup)) || self.omniscient(v),
             "morts" => !v.alive || v.spectator,
             "espion" => v.en_jeu() && v.est(Role::PetiteFille),
@@ -1062,8 +1183,26 @@ impl Game {
                 p.ready = false;
                 p.known.clear();
                 p.notes = vec![format!("🎴 Ta carte : {}.", role.nom())];
+                p.epitaphe = None;
+                p.pos = None;
+                p.siege = None;
             }
         }
+        self.chronique.clear();
+        self.urne.clear();
+        self.guetteurs.clear();
+        let loups: Vec<String> = ids
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| deck[*i].loup())
+            .map(|(_, &id)| self.name(id))
+            .collect();
+        let meute = match loups.len() {
+            0 => "Aucun loup ne s'y cachait… du moins le croyait-on.".to_string(),
+            1 => format!("Parmi eux se cachait un loup : {}.", loups[0]),
+            _ => format!("Parmi eux se cachaient des loups : {}.", joindre(&loups)),
+        };
+        self.conter(format!("Il était une fois, à Winton, {} villageois réunis autour du puits. {meute}", ids.len()));
         self.extra = deck[ids.len()..].to_vec();
         self.potion_vie = true;
         self.potion_mort = true;
@@ -1096,6 +1235,7 @@ impl Game {
             p.ready = false;
             p.known.clear();
             p.notes.clear();
+            p.epitaphe = None;
         }
         self.phase = Phase::Lobby;
         self.deadline = None;
@@ -1120,6 +1260,7 @@ impl Game {
         self.pf_rolled = false;
         self.tied.clear();
         self.lb_victim = None;
+        self.guetteurs.clear();
         self.dernier_protege = self.protege.take();
         self.wolf_votes.clear();
         self.votes.clear();
@@ -1192,6 +1333,8 @@ impl Game {
     }
 
     fn unir(&mut self, a: u32, b: u32) {
+        let txt = format!("La flèche de Cupidon unit {} et {} pour la vie… et pour la mort.", self.qui(a), self.qui(b));
+        self.conter(txt);
         if let Some(p) = self.pm(a) {
             p.lover = Some(b);
         }
@@ -1211,7 +1354,9 @@ impl Game {
         let top: Vec<u32> = count.iter().filter(|(_, &c)| c == max && max > 0).map(|(&t, _)| t).collect();
         self.victim = top.choose(&mut thread_rng()).copied();
         // le Garde veille : les loups repartent bredouilles
-        if self.victim.is_some() && self.victim == self.protege {
+        if let Some(v) = self.victim.filter(|&v| Some(v) == self.protege) {
+            let txt = format!("La nuit {}, les loups rôdèrent autour de {}, mais le Garde veillait : ils repartirent bredouilles.", self.night, self.qui(v));
+            self.conter(txt);
             self.victim = None;
         }
     }
@@ -1230,6 +1375,27 @@ impl Game {
             }
         }
         deaths.shuffle(&mut thread_rng());
+        // le récit, lui, sait tout
+        let n = self.night;
+        match self.victim {
+            Some(v) if self.saved => {
+                let txt = format!("La nuit {n}, les loups attaquèrent {}, mais la Sorcière le·la ramena à la vie.", self.qui(v));
+                self.conter(txt);
+            }
+            Some(v) => {
+                let txt = format!("La nuit {n}, les loups dévorèrent {}.", self.qui(v));
+                self.conter(txt);
+            }
+            None => {}
+        }
+        if let Some(p) = self.poisoned {
+            let txt = format!("La nuit {n}, la Sorcière versa son poison dans le bol de {}.", self.qui(p));
+            self.conter(txt);
+        }
+        if let Some(l) = self.lb_victim {
+            let txt = format!("La nuit {n}, le Loup Blanc égorgea {}, un loup de sa propre meute.", self.qui(l));
+            self.conter(txt);
+        }
         self.push_log(format!("☀ Jour {} — le village se réveille.", self.day), "jour");
         if deaths.is_empty() {
             self.push_log("✨ Miracle : personne n'est mort cette nuit.".into(), "info");
@@ -1242,13 +1408,27 @@ impl Game {
     fn kill(&mut self, list: Vec<(u32, Cause)>) {
         let reveal = self.settings.reveler_roles;
         let mut queue: VecDeque<(u32, Cause)> = list.into();
+        let (jour, nuit) = (self.day, self.night);
         while let Some((id, cause)) = queue.pop_front() {
             let Some(p) = self.pm(id) else { continue };
             if !p.alive || !p.en_jeu() {
                 continue;
             }
             p.alive = false;
+            p.epitaphe = Some(match cause {
+                Cause::Nuit => format!("Mort·e la nuit {nuit}"),
+                Cause::Vote => format!("Exécuté·e au jour {jour}"),
+                Cause::Chasseur => "Abattu·e par le Chasseur".into(),
+                Cause::Chagrin => "Mort·e de chagrin".into(),
+            });
             let (role, lover, name) = (p.role.unwrap_or(Role::Villageois), p.lover, p.name.clone());
+            let qui = format!("{name} ({})", role.nom());
+            match cause {
+                Cause::Nuit => {} // raconté à l'aube, avec le coupable
+                Cause::Vote => self.conter(format!("Au jour {jour}, le village exécuta {qui}.")),
+                Cause::Chasseur => self.conter(format!("Dans un dernier souffle, le Chasseur décocha sa flèche : {qui} s'effondra.")),
+                Cause::Chagrin => self.conter(format!("{qui}, inconsolable, mourut de chagrin.")),
+            }
             let mut txt = match cause {
                 Cause::Nuit => format!("💀 {name} a été retrouvé·e sans vie"),
                 Cause::Vote => format!("⚖ Le village a exécuté {name}"),
@@ -1354,6 +1534,38 @@ impl Game {
         self.goto(Phase::Vote, self.settings.duree_vote as f32);
     }
 
+    /// Le vote est clos (et dépouillé s'il était secret) : exécution, égalité ou rien.
+    fn resoudre_vote(&mut self) {
+        self.urne.clear();
+        let top = self.tally(true);
+        self.ensuite = Ensuite::Nuit;
+        match top.as_slice() {
+            [] => self.push_log("🤷 Personne n'a voté : le village rentre se coucher sans exécution.".into(), "info"),
+            [t] => self.kill(vec![(*t, Cause::Vote)]),
+            _ => {
+                let noms: Vec<String> = top.iter().map(|&t| self.name(t)).collect();
+                if let Some(b) = self.holder(Role::BoucEmissaire) {
+                    let txt = format!("⚖ Égalité entre {} : c'est le Bouc Émissaire, {}, qui paie pour tout le monde.", noms.join(", "), self.name(b));
+                    self.push_log(txt, "info");
+                    self.kill(vec![(b, Cause::Vote)]);
+                    self.goto(Phase::Verdict, 7.0);
+                    return;
+                }
+                match self.captain.filter(|&c| self.alive(c)) {
+                    Some(c) => {
+                        let txt = format!("⚖ Égalité entre {} : le Maire {} a le dernier mot.", noms.join(", "), self.name(c));
+                        self.push_log(txt, "capitaine");
+                        self.tied = top;
+                        self.goto(Phase::Departage, 30.0);
+                        return;
+                    }
+                    None => self.push_log(format!("⚖ Égalité entre {} : personne n'est exécuté.", noms.join(", ")), "info"),
+                }
+            }
+        }
+        self.goto(Phase::Verdict, 7.0);
+    }
+
     fn tally(&self, weighted: bool) -> Vec<u32> {
         let mut count: HashMap<u32, u32> = HashMap::new();
         for (&v, &t) in &self.votes {
@@ -1414,6 +1626,17 @@ impl Game {
             _ => "🕯 Il ne reste plus personne à Winton…",
         };
         self.push_log(txt.into(), "fin");
+        let fin = match camp.as_str() {
+            "village" => "Le dernier loup tombé, Winton put enfin dormir en paix.".to_string(),
+            "loups" => "Au matin, il ne restait que des loups : Winton n'était plus qu'un repaire.".to_string(),
+            "amoureux" => "Seuls survivants, les amoureux quittèrent Winton main dans la main.".to_string(),
+            "ange" => "Exécuté dès le premier jour, l'Ange monta au ciel en riant : c'était tout ce qu'il voulait.".to_string(),
+            "flute" => "Envoûté jusqu'au dernier, le village suivit le Joueur de Flûte hors des murs, pour ne jamais revenir.".to_string(),
+            "loup_blanc" => "Seul au milieu des ruines, le Loup Blanc hurla à la lune : il avait trahi tout le monde.".to_string(),
+            _ => "Il ne resta personne pour raconter cette histoire… sauf ce parchemin.".to_string(),
+        };
+        let duree = if self.day > 1 { format!("Au bout de {} jours, ", self.day) } else { String::new() };
+        self.conter(format!("{duree}{}", if duree.is_empty() { fin } else { lower_first(&fin) }));
         self.winners = Some((camp, ids));
         self.phase = Phase::Fin;
         self.deadline = None;
@@ -1525,39 +1748,24 @@ impl Game {
                     self.captain = Some(c);
                     let txt = format!("🎖 {} est élu·e Maire du village !", self.name(c));
                     self.push_log(txt, "capitaine");
+                    let txt = format!("Au jour {}, le village remit l'écharpe de Maire à {}.", self.day, self.qui(c));
+                    self.conter(txt);
                 }
                 self.start_debate();
             }
             Phase::Debat => self.start_vote(),
-            Phase::Vote => {
-                let top = self.tally(true);
-                self.ensuite = Ensuite::Nuit;
-                match top.as_slice() {
-                    [] => self.push_log("🤷 Personne n'a voté : le village rentre se coucher sans exécution.".into(), "info"),
-                    [t] => self.kill(vec![(*t, Cause::Vote)]),
-                    _ => {
-                        let noms: Vec<String> = top.iter().map(|&t| self.name(t)).collect();
-                        if let Some(b) = self.holder(Role::BoucEmissaire) {
-                            let txt = format!("⚖ Égalité entre {} : c'est le Bouc Émissaire, {}, qui paie pour tout le monde.", noms.join(", "), self.name(b));
-                            self.push_log(txt, "info");
-                            self.kill(vec![(b, Cause::Vote)]);
-                            self.goto(Phase::Verdict, 7.0);
-                            return;
-                        }
-                        match self.captain.filter(|&c| self.alive(c)) {
-                            Some(c) => {
-                                let txt = format!("⚖ Égalité entre {} : le Maire {} a le dernier mot.", noms.join(", "), self.name(c));
-                                self.push_log(txt, "capitaine");
-                                self.tied = top;
-                                self.goto(Phase::Departage, 30.0);
-                                return;
-                            }
-                            None => self.push_log(format!("⚖ Égalité entre {} : personne n'est exécuté.", noms.join(", ")), "info"),
-                        }
-                    }
+            Phase::Vote if self.settings.vote_secret => {
+                // on ouvre l'urne : les bulletins sont lus un par un, dans le désordre
+                self.urne = self.votes.iter().filter(|&(&v, &t)| self.alive(v) && self.alive(t)).map(|(&v, &t)| (v, t)).collect();
+                self.urne.shuffle(&mut rng);
+                if self.urne.is_empty() {
+                    self.resoudre_vote();
+                } else {
+                    let secs = DEPOUILLEMENT_DEBUT + DEPOUILLEMENT_PAS * self.urne.len() as f32 + 2.5;
+                    self.goto(Phase::Depouillement, secs);
                 }
-                self.goto(Phase::Verdict, 7.0);
             }
+            Phase::Vote | Phase::Depouillement => self.resoudre_vote(),
             Phase::Departage => {
                 // temps écoulé : le vote du Maire compte comme son choix, s'il a voté pour l'un d'eux
                 let choix = self.captain.and_then(|c| self.votes.get(&c).copied()).filter(|t| self.tied.contains(t) && self.alive(*t));
@@ -1628,15 +1836,20 @@ impl Game {
                     "ready": self.phase == Phase::Debat && p.ready,
                     "pos": p.pos.map(|(x, y)| [x, y]),
                     "siege": p.siege,
+                    "epitaphe": if p.en_jeu() && !p.alive { p.epitaphe.clone() } else { None },
                 })
             })
             .collect();
         let remaining = self.deadline.map(|d| d.saturating_duration_since(Instant::now()).as_millis() as u64);
+        // vote secret : chacun ne voit que son bulletin jusqu'au dépouillement
+        let secret = self.phase == Phase::Vote && self.settings.vote_secret && !v.is_some_and(|v| self.omniscient(v));
         let votes: Vec<(u32, u32)> = if matches!(self.phase, Phase::Election | Phase::Vote | Phase::Departage) {
-            self.votes.iter().map(|(&a, &b)| (a, b)).collect()
+            self.votes.iter().filter(|(&a, _)| !secret || Some(a) == viewer).map(|(&a, &b)| (a, b)).collect()
         } else {
             vec![]
         };
+        let urne = (self.phase == Phase::Depouillement)
+            .then(|| json!({ "bulletins": self.urne, "debut": DEPOUILLEMENT_DEBUT, "pas": DEPOUILLEMENT_PAS }));
         let me = v.map(|p| {
             json!({
                 "id": p.id, "host": p.host, "role": p.role, "alive": p.alive,
@@ -1658,6 +1871,9 @@ impl Game {
             "captain": self.captain,
             "actor": self.actor,
             "votes": votes,
+            "nb_votes": self.votes.len(),
+            "urne": urne,
+            "chronique": if self.phase == Phase::Fin { Some(&self.chronique) } else { None },
             "log": &self.log[log_start..],
             "action": self.action_for(v),
             "winners": self.winners.as_ref().map(|(c, ids)| json!({ "camp": c, "ids": ids })),
@@ -1704,6 +1920,7 @@ impl Game {
                 "spying": self.pf_spying,
                 "cibles": if self.pf_spying { self.wolf_votes.values().copied().collect::<Vec<_>>() } else { vec![] },
             }),
+            Phase::Loups if self.settings.guetteurs => json!({ "kind": "guetter", "done": self.guetteurs.contains(&me.id) }),
             Phase::EnfantSauvage if role == Role::EnfantSauvage && !self.dummy && !self.acted => {
                 json!({ "kind": "enfant_sauvage", "targets": others(&|p| p.id != me.id) })
             }
@@ -1745,6 +1962,20 @@ impl Game {
             _ => Value::Null,
         }
     }
+}
+
+/// « A, B et C ».
+fn joindre(noms: &[String]) -> String {
+    match noms {
+        [] => String::new(),
+        [a] => a.clone(),
+        [debut @ .., fin] => format!("{} et {fin}", debut.join(", ")),
+    }
+}
+
+fn lower_first(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map(|f| f.to_lowercase().chain(c).collect()).unwrap_or_default()
 }
 
 /// Garde l'apparence du personnage telle quelle, mais bornée (pas de données énormes).

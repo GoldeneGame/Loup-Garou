@@ -110,6 +110,7 @@ const PHASES = {
   election: { titre: 'Élection du Maire', texte: "Le village élit son Maire : sa voix comptera double, et il tranchera les égalités.", nuit: false },
   debat: { titre: 'Le débat', texte: 'Débattez ! Qui, parmi vous, cache un loup ?', nuit: false },
   vote: { titre: 'Le vote', texte: 'Qui sera exécuté ce soir ? Cliquez sur un villageois.', nuit: false },
+  depouillement: { titre: 'Le dépouillement', texte: "On ouvre l'urne… les bulletins sont lus un à un.", nuit: false },
   departage: { titre: 'Égalité !', texte: 'Le Maire a le dernier mot : il désigne qui sera exécuté.', nuit: false },
   verdict: { titre: 'Le verdict', texte: 'Le village a rendu son jugement.', nuit: false },
   fin: { titre: 'Fin de la partie', texte: '', nuit: true },

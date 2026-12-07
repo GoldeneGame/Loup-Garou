@@ -98,6 +98,9 @@ h3 { color: var(--or); font-size: 15px; margin-top: 14px; text-transform: upperc
 .msg.espion { color: #f0a6c0; font-style: italic; }
 .msg.morts { color: #a9b6d8; }
 .msg.morts b { color: #c7d2f0; }
+.msg.chuchote { color: #d6c8f5; font-style: italic; }
+.msg.chuchote b { color: #c9b2ff; }
+.msg.chuchote small { color: #9c8fbf; font-style: normal; }
 .msg.moi b { color: #ffd98a; }
 .msg.systeme { color: var(--pale); font-style: italic; font-size: 13px; }
 @keyframes entre { from { opacity: 0; transform: translateY(6px); } }
@@ -146,6 +149,10 @@ body.avec-passer #action { bottom: 62px; }
 #action .puces { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
 #action .puces button { padding: 5px 10px; font-size: 13px; }
 #action .boutons { display: flex; justify-content: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+#action .urne { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; max-height: 30vh; overflow-y: auto; font-size: 14px; }
+#action .bulletin { padding: 3px 10px; border-radius: 6px; background: rgba(241,224,182,.08); }
+#action .bulletin.nouveau { animation: deplie .45s ease-out; background: rgba(241,224,182,.2); }
+@keyframes deplie { from { opacity: 0; transform: scaleY(.2) translateY(-6px); } }
 #action.loups { border-color: rgba(255, 70, 50, .55); box-shadow: 0 0 30px rgba(184, 38, 27, .45); }
 .cartes-voleur { display: flex; gap: 14px; justify-content: center; margin: 8px 0; }
 .mini-carte {
@@ -265,6 +272,12 @@ body.avec-passer #action { bottom: 62px; }
 
 /* fin */
 #finBoite { text-align: center; min-width: 420px; }
+.chronique { margin: 14px 0; padding: 14px 18px; text-align: left; color: #3b2412; font-family: Georgia, serif; border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 50%, #f1e0b6 40%, #d9bb82 85%, #b8945a); box-shadow: inset 0 0 30px rgba(110,70,30,.5); max-height: 300px; overflow-y: auto; }
+.chronique h3 { margin: 0 0 8px; text-align: center; color: #5a2e10; font-variant: small-caps; }
+.chronique p { margin: 6px 0; font-size: 14px; line-height: 1.45; }
+.chronique p:first-of-type::first-letter { font-size: 2.2em; float: left; line-height: .9; margin: 2px 6px 0 0; color: #8a1d10; }
+.chronique button { display: block; margin: 10px auto 0; }
 #finBoite h1 { font-size: 32px; }
 .fin-joueurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 14px 0; text-align: left; }
 .fin-joueur { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.3); font-size: 14px; }

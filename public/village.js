@@ -19,7 +19,7 @@ const Village = (() => {
   let spots = [], cleMaisons = '', brulees = new Set(); // emplacements possibles des maisons ; une maison bâtie par joueur
   const NUIT_PHASES = new Set(['voleur', 'cupidon', 'amoureux', 'enfant_sauvage', 'voyante', 'garde', 'loups', 'loup_noir', 'loup_blanc', 'sorciere', 'joueur_flute']);
   // conseil autour du puits : rondins, déplacements libres pendant le débat
-  let geo = null, slots = [], phaseCour = 'lobby', movable = false, onMove = null, marque = null;
+  let geo = null, slots = [], phaseCour = 'lobby', movable = false, onMove = null, marque = null, portee = false, ombres = [];
   const cur = new Map();
   let flashCol = null, flashT = 0;
 let houses = [], trees = [], stars = [], hills = [], hills2 = [], eyes = [], flies = [], clouds = [];
@@ -638,6 +638,9 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     // cheminée
     ctx.fillStyle = c('#4d4440'); ctx.fillRect(x + w * 0.2, y - hh - h.roof * 0.75, 10 * S, h.roof * 0.45);
     if (!h.fire && Math.random() < 0.06) emit('smoke', x + w * 0.2 + 5 * S, y - hh - h.roof * 0.78, { vy: -18 * S, size: 10 * S, max: 4 });
+    // la maison d'un loup démasqué est condamnée
+    const o = data.find((p) => p.id === h.owner);
+    if (o && o.inGame && !o.alive && estLoup(o.role)) drawPlanches(h, c);
     drawEnseigne(h, c);
     // lueur d'incendie
     if (h.fire) {
@@ -750,6 +753,56 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     choisirMaisons();
   }
 
+  /** Planches clouées en croix sur la porte et les fenêtres. */
+  function drawPlanches(h, c) {
+    const { x, y, w } = h, hh = h.h, ep = Math.max(2, 5 * S * h.sc);
+    const croix = (cx, cy, lw, lh) => {
+      ctx.save(); ctx.translate(cx, cy);
+      for (const s of [1, -1]) {
+        ctx.save(); ctx.rotate(s * Math.atan2(lh, lw));
+        const L = Math.hypot(lw, lh) * 0.55;
+        ctx.fillStyle = c('#6b5236'); ctx.fillRect(-L, -ep / 2, L * 2, ep);
+        ctx.fillStyle = c('#2a2018'); ctx.fillRect(-L * 0.8, -1, 2, 2); ctx.fillRect(L * 0.8 - 2, -1, 2, 2);
+        ctx.restore();
+      }
+      ctx.restore();
+    };
+    croix(x, y - hh * 0.28, w * 0.2, hh * 0.55);
+    for (const sx of [-0.3, 0.3]) croix(x + sx * w, y - hh * 0.5, w * 0.18, hh * 0.26);
+  }
+
+  /** Une ombre qui file devant une maison : ce que le guetteur a aperçu. */
+  function drawOmbre(o) {
+    const k = (T - o.t0) / 3.2;
+    if (k > 1) return;
+    const h = o.h, sc = S * Math.max(0.5, h.sc);
+    const x = h.x + o.dir * (k * 2 - 1) * h.w * 0.9, y = h.y + 6 * sc;
+    ctx.save(); ctx.translate(x, y); ctx.scale(sc * (o.dir < 0 ? -1 : 1), sc);
+    ctx.globalAlpha = Math.sin(k * Math.PI) * 0.85;
+    ctx.fillStyle = 'rgba(4,4,10,1)';
+    // une silhouette encapuchonnée, voûtée, qui presse le pas
+    const pas = Math.sin(T * 14) * 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, 14, 3, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-12, 0); ctx.quadraticCurveTo(-14, -30, -2, -48); ctx.quadraticCurveTo(10, -46, 12, -30); ctx.lineTo(14 + pas, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(6, -50, 8, 9, 0.4, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,60,30,0.9)'; ctx.fillRect(9, -52, 2, 1.5); ctx.fillRect(12, -51, 2, 1.5);
+    ctx.restore();
+  }
+
+  /** Jusqu'où porte un chuchotement (même calcul que le serveur). */
+  function drawPortee() {
+    if (!portee || !movable || !geo) return;
+    const moi = players.find((p) => p.id === meId);
+    if (!moi || !moi.alive) return;
+    const R = 0.42, rx = geo.rx * R, ry = (geo.ry * R) / 1.3;
+    ctx.save();
+    ctx.setLineDash([6 * S, 6 * S]); ctx.lineDashOffset = -T * 12;
+    ctx.strokeStyle = 'rgba(200,170,255,0.55)'; ctx.lineWidth = 1.5 * S;
+    ctx.fillStyle = 'rgba(160,130,230,0.08)';
+    ctx.beginPath(); ctx.ellipse(moi.x, moi.y, rx, ry, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
   /** L'enseigne au-dessus de la porte, avec le nom de l'habitant. */
   function drawEnseigne(h, c) {
     if (!h.name) return;
@@ -785,6 +838,12 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
   /** Où le joueur veut être : position libre, rondin choisi, debout près du sien pendant le débat, ou assis. */
   function cible(p) {
     const { fc, rx, ry } = geo;
+    // un mort repose devant sa maison (après être tombé là où il était)
+    if (p.inGame && !p.alive) {
+      const da = deathAnim.get(p.id), c = cur.get(p.id), m = maisonDe(p);
+      if (m && !(c && da && T - da < 1.8)) return { x: m.x + m.w * 0.36, y: m.y + 10 * S * m.sc, assis: false };
+      if (c) return { x: c.x, y: c.y, assis: false };
+    }
     if (p.pos) return { x: fc.x + p.pos[0] * rx, y: fc.y + p.pos[1] * ry, assis: p.siege != null };
     const h = p.home;
     const enJeu = p.inGame && p.alive;
@@ -1041,6 +1100,11 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     const top = p.y - 78 * p.sc;
     const nm = (p.id === meId ? '★ ' : '') + p.name + (p.connected ? '' : ' 💤');
     label(p.x, p.y + 14 * p.sc, nm, p.id === meId ? '#ffd98a' : dead ? '#b9b2a6' : '#f4e6c8');
+    if (dead && p.epitaphe && k >= 1) {
+      ctx.save(); ctx.globalAlpha = 0.85;
+      label(p.x, p.y + 32 * p.sc, '✝ ' + p.epitaphe, '#d8cfc0', 'rgba(30,26,30,0.7)');
+      ctx.restore();
+    }
     let icons = '';
     if (p.captain) icons += '🎖';
     if (p.lover) icons += '💘';
@@ -1191,10 +1255,13 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     ctx.save(); ctx.globalCompositeOperation = 'source-over'; drawParticles('smoke'); ctx.restore();
     const fc = fireCenter();
     bouger(Math.min(0.05, dt));
+    drawPortee();
+    ombres = ombres.filter((o) => T - o.t0 < 3.2);
     const enPartie = players.some((p) => p.inGame);
     const scene = [
       ...(enPartie ? slots.filter((sl) => sl.owner.alive).map((sl) => [sl.y + 0.5, () => drawRondin(sl)]) : []),
       ...houses.map((h) => [h.y, () => drawHouse(h)]),
+      ...ombres.map((o) => [o.h.y + 1, () => drawOmbre(o)]),
       ...players.map((p) => [p.y, () => drawPlayer(p)]),
       [fc.y, drawPuits],
       ...(mairie ? [[mairie.y, drawMairie]] : []),
@@ -1314,6 +1381,13 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
     onMove(cb) { onMove = cb; },
     setPhase(ph) { phaseCour = ph; },
     setMovable(on) { movable = on; if (!on) touches.clear(); },
+    /** Montre (ou non) le cercle où mes chuchotements portent. */
+    setPortee(on) { portee = on; },
+    /** Une silhouette file devant la maison de ce joueur. */
+    ombre(id) {
+      const h = houses.find((m) => m.owner === id);
+      if (h) ombres.push({ h, t0: T, dir: Math.random() < 0.5 ? -1 : 1 });
+    },
     /** Déplacement demandé par un bouton : même chemin que le clavier. */
     aller(x, y, siege) { placer(x, y, siege); clavierT = T; envoyerPos(); },
     /** Mon propre rondin, pour y retourner d'un clic. */

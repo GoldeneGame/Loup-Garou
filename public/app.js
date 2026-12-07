@@ -44,6 +44,14 @@ function recevoir(m) {
       break;
     case 'chat_history': chat.length = 0; chat.push(...m.msgs); rendreChat(); break;
     case 'chat': nouveauMessage(m.msg); break;
+    case 'chuchotement': {
+      // tout le monde voit les messes basses, personne n'entend rien
+      const [qui, ...oreilles] = m.ids;
+      Village.bubble(qui, '🤫 psst…');
+      oreilles.forEach((id) => Village.bubble(id, '👂'));
+      break;
+    }
+    case 'ombre': Village.ombre(m.pres); break;
     case 'state': etat(m); break;
   }
 }
@@ -60,6 +68,13 @@ function etat(st) {
   } else deadlineAt = 0;
 
   const changePhase = S.phase !== prevPhase;
+  if (S.phase === 'depouillement' && S.urne && (changePhase || !urneT0)) {
+    // l'heure d'ouverture de l'urne, même pour qui arrive en cours de route
+    const total = (S.urne.debut + S.urne.pas * S.urne.bulletins.length + 2.5) * 1000;
+    urneT0 = performance.now() - Math.max(0, total - (S.remaining ?? total));
+    nbLus = -1;
+  }
+  if (S.phase !== 'depouillement') urneT0 = 0;
   if (changePhase) quandPhaseChange(prevPhase, S.phase);
   prevPhase = S.phase;
 
@@ -79,7 +94,7 @@ function etat(st) {
 
 function quandPhaseChange(avant, apres) {
   const nuit = PHASES[apres]?.nuit;
-  Sound.ambiance(apres === 'vote' ? 'vote' : nuit ? 'nuit' : 'jour');
+  Sound.ambiance(['vote', 'depouillement'].includes(apres) ? 'vote' : nuit ? 'nuit' : 'jour');
   if (apres === 'loups') Sound.hurlement();
   if (apres === 'aube') Sound.cloche();
   if (apres === 'voyante' || apres === 'amoureux') Sound.mystere();
@@ -116,7 +131,7 @@ function rendreBandeau() {
   const ph = PHASES[S.phase] || { titre: S.phase, texte: '' };
   let titre = ph.titre, texte = ph.texte;
   if (S.phase === 'aube') titre = `Jour ${S.day} — l'aube`;
-  if (['debat', 'vote'].includes(S.phase)) titre = `Jour ${S.day} — ${ph.titre.toLowerCase()}`;
+  if (['debat', 'vote', 'depouillement'].includes(S.phase)) titre = `Jour ${S.day} — ${ph.titre.toLowerCase()}`;
   if (S.phase === 'loups') titre = `Nuit ${S.night} — les Loups-Garous`;
   if (S.phase === 'fossoyeur' && S.actor) texte = `${nomDe(S.actor)}, le Fossoyeur, creuse une dernière tombe…`;
   if (S.phase === 'chasseur' && S.actor) texte = `${nomDe(S.actor)}, le Chasseur, bande son arc une dernière fois…`;
@@ -137,7 +152,20 @@ function rendreBandeau() {
   $('#bSon').textContent = Sound.on ? '🔊' : '🔇';
 }
 
+/** Les bulletins déjà lus à voix haute. */
+let urneT0 = 0, nbLus = -1;
+function bulletinsLus() {
+  if (!S?.urne || !urneT0) return [];
+  const ecoule = (performance.now() - urneT0) / 1000;
+  const n = Math.floor((ecoule - S.urne.debut) / S.urne.pas) + 1;
+  return S.urne.bulletins.slice(0, Math.max(0, Math.min(S.urne.bulletins.length, n)));
+}
+
 function tickMinuterie() {
+  if (S?.phase === 'depouillement') {
+    const n = bulletinsLus().length;
+    if (n !== nbLus) { if (nbLus >= 0 && n > nbLus) Sound.clic(); nbLus = n; rendreAction(); rendreScene(); }
+  }
   const t = $('#timer');
   if (!deadlineAt || !S || ['lobby', 'fin'].includes(S.phase)) { t.classList.add('hidden'); return; }
   const reste = Math.max(0, deadlineAt - performance.now());
@@ -238,6 +266,8 @@ function rendreLobby() {
     ['morts_voient_tout', 'Les morts voient tous les rôles'],
     ['sorciere_se_sauve', 'La Sorcière peut se sauver elle-même'],
     ['hote_joue', "L'hôte joue aussi (sinon il anime et voit tout)"],
+    ['vote_secret', 'Vote secret, puis dépouillement des bulletins un à un'],
+    ['guetteurs', 'La nuit, les villageois peuvent guetter à leur fenêtre (à l\'essai)'],
   ];
   for (const [k, label] of opts) {
     const o = el('label', 'option', `<span>${label}</span>`);
@@ -319,9 +349,11 @@ function canaux() {
   if (enPartie() && (loup || m.omniscient)) c.push('loups');
   if (enPartie() && m.role === 'petite_fille' && !m.spectator) c.push('espion');
   if (enPartie() && (!m.alive || m.spectator)) c.push('morts');
+  const vivant = m.alive && !m.spectator;
+  if (enPartie() && ((vivant && S.phase === 'debat') || chat.some((x) => x.ch === 'chuchote'))) c.splice(1, 0, 'chuchote');
   return c;
 }
-const NOMS_CANAUX = { village: '💬 Village', loups: '🐺 Loups', espion: '👁 Espionnage', morts: '👻 Morts', journal: '📜 Journal', carnet: '📓 Carnet' };
+const NOMS_CANAUX = { village: '💬 Village', chuchote: '🤫 Chuchoter', loups: '🐺 Loups', espion: '👁 Espionnage', morts: '👻 Morts', journal: '📜 Journal', carnet: '📓 Carnet' };
 
 function rendreOnglets() {
   const liste = [...canaux(), 'journal', 'carnet'];
@@ -340,6 +372,7 @@ function rendreOnglets() {
   $('#vueJournal').classList.toggle('hidden', onglet !== 'journal');
   $('#vueCarnet').classList.toggle('hidden', onglet !== 'carnet');
   if (estChat) { rendreChat(); majSaisie(); }
+  Village.setPortee(onglet === 'chuchote' && S?.phase === 'debat');
 }
 
 function peutEcrire(ch) {
@@ -349,6 +382,7 @@ function peutEcrire(ch) {
   if (ch === 'village') return libre || (m.spectator && m.host) || (m.alive && !m.spectator && !nuit);
   if (ch === 'loups') return !libre && m.alive && estLoup(m.role) && !m.spectator && nuit;
   if (ch === 'morts') return !libre && (!m.alive || m.spectator);
+  if (ch === 'chuchote') return S.phase === 'debat' && m.alive && !m.spectator;
   return false;
 }
 
@@ -358,8 +392,9 @@ function majSaisie() {
   i.disabled = !ok;
   $('#formChat').classList.toggle('ferme', !ok);
   const m = moi();
-  i.placeholder = ok ? { village: 'Parler au village…', loups: 'Comploter avec la meute…', morts: 'Murmurer entre fantômes…' }[onglet]
+  i.placeholder = ok ? { village: 'Parler au village…', loups: 'Comploter avec la meute…', morts: 'Murmurer entre fantômes…', chuchote: 'Chuchoter à ceux qui sont dans ton cercle…' }[onglet]
     : onglet === 'espion' ? 'Tu écoutes en silence…'
+    : onglet === 'chuchote' ? 'On ne chuchote que pendant le débat.'
     : onglet === 'loups' ? 'La meute ne parle que la nuit.'
     : m && !m.alive ? 'Les morts ne parlent plus aux vivants…' : 'Chut… le village dort.';
 }
@@ -374,6 +409,10 @@ function rendreChat() {
 }
 function ligneMessage(m) {
   const cls = 'msg ' + m.ch + (m.from === meId ? ' moi' : '');
+  if (m.ch === 'chuchote') {
+    const a = (m.to || []).filter((id) => id !== m.from).map((id) => (id === meId ? 'toi' : nomDe(id)));
+    return el('div', cls, `<b>${esc(m.name)}</b> <small>→ ${esc(a.join(', '))}</small> : ${esc(m.text)}`);
+  }
   return el('div', cls, `<b>${esc(m.name)}</b> : ${esc(m.text)}`);
 }
 function nouveauMessage(m) {
@@ -599,6 +638,17 @@ function rendreAction() {
     } else if (S.phase === 'aube') { titre = '☀ Le village se réveille'; info = 'Découvrez qui n\'a pas survécu à la nuit.'; }
     else if (['chasseur', 'succession', 'fossoyeur'].includes(S.phase)) { titre = PHASES[S.phase].texte; }
     else if (S.phase === 'verdict') { titre = '⚖ Le verdict est tombé'; }
+    else if (S.phase === 'depouillement' && S.urne) {
+      const lus = bulletinsLus();
+      titre = '📜 Dépouillement';
+      info = lus.length ? `${lus.length}/${S.urne.bulletins.length} bulletins lus` : "On ouvre l'urne…";
+      const liste = el('div', 'urne');
+      lus.forEach(([v, t], i) => {
+        const l = el('div', 'bulletin' + (i === lus.length - 1 ? ' nouveau' : ''), `🗳 <b>${esc(nomDe(v))}</b> vote contre <b>${esc(nomDe(t))}</b>${S.captain === v ? ' <small>(voix double)</small>' : ''}`);
+        liste.append(l);
+      });
+      contenu.push(liste);
+    }
     else { box.classList.add('hidden'); return; }
   } else {
     const k = a.kind;
@@ -738,16 +788,26 @@ function rendreAction() {
       contenu.push(puces(a.targets, cibleClic, a.mine ? [a.mine] : []));
     } else if (k === 'election' || k === 'vote') {
       titre = k === 'election' ? '🎖 Vote pour le Maire' : '⚖ Qui exécuter ?';
-      const nb = S.votes.length, vivants = S.players.filter((p) => p.alive && !p.spectator).length;
-      info = `${nb}/${vivants} votes. ` + (a.mine ? `Tu votes contre <b>${esc(nomDe(a.mine))}</b>.` : 'Clique sur un villageois.')
+      const nb = S.nb_votes ?? S.votes.length, vivants = S.players.filter((p) => p.alive && !p.spectator).length;
+      const secret = k === 'vote' && S.settings.vote_secret;
+      info = `${nb}/${vivants} votes. ` + (secret ? '🤐 Vote secret : les bulletins seront dépouillés à la fin. ' : '') + (a.mine ? `Tu votes contre <b>${esc(nomDe(a.mine))}</b>.` : 'Clique sur un villageois.')
         + (k === 'vote' && S.captain === meId ? ' Ta voix de Maire compte double.' : '')
         + (a.indice ? `<br>🧠 Ton intuition : <b>${esc(nomDe(a.indice.cible))}</b>, en tête des votes, ${a.indice.village ? '<b style="color:#7fd18a">est du camp du village</b>' : '<b style="color:#ff8a7a">n\'est pas du camp du village</b>'}.` : '');
       cibleClic = (id) => envoyer({ type: 'vote', target: id === a.mine ? null : id });
       contenu.push(puces(a.targets, cibleClic, a.mine ? [a.mine] : []));
+    } else if (k === 'guetter') {
+      titre = '🪟 Les loups rôdent dans Winton…';
+      if (a.done) info = 'Tu as guetté cette nuit. Ce que tu as vu est noté dans ton carnet.';
+      else {
+        info = 'Tu peux guetter à ta fenêtre pour apercevoir une silhouette… mais elle pourrait te voir aussi (1 chance sur 4).';
+        const b = el('button', 'principal', '👁 Guetter à la fenêtre');
+        b.onclick = () => envoyer({ type: 'guetter' });
+        const bx = el('div', 'boutons'); bx.append(b); contenu.push(bx);
+      }
     } else if (k === 'debat') {
       titre = '🗣 Débattez !';
       const prets = S.players.filter((p) => p.ready).length, vivants = S.players.filter((p) => p.alive && !p.spectator).length;
-      info = `Promène-toi dans le village avec les <b>flèches</b> (ou ZQSD), accuse, défends-toi… <b>Espace</b> : t'asseoir sur le rondin le plus proche. Le vote commence dès que tout le monde est assis autour du puits (${prets}/${vivants}).`;
+      info = `Promène-toi dans le village avec les <b>flèches</b> (ou ZQSD), accuse, défends-toi… <b>Espace</b> : t'asseoir sur le rondin le plus proche. Le vote commence dès que tout le monde est assis autour du puits (${prets}/${vivants}).<br>🤫 Onglet <b>Chuchoter</b> : seuls ceux qui sont tout près de toi t'entendent… mais tout le monde vous voit faire.`;
       const r = Village.monRondin();
       const b = el('button', a.ready ? 'actif' : 'principal', a.ready ? '🚶 Me lever et me promener' : "🪵 M'asseoir sur mon rondin");
       b.disabled = !a.ready && r && !r.libre;
@@ -797,7 +857,12 @@ function rendreScene() {
 
   // flèches de vote
   const lignes = [], compte = new Map();
-  if (S.votes.length) {
+  if (S.phase === 'depouillement') {
+    for (const [v, t] of bulletinsLus()) {
+      lignes.push([v, t, v === meId ? 'rgba(255,217,138,0.9)' : 'rgba(255,120,90,0.55)']);
+      compte.set(t, (compte.get(t) || 0) + (S.captain === v ? 2 : 1));
+    }
+  } else if (S.votes.length) {
     for (const [v, t] of S.votes) {
       lignes.push([v, t, v === meId ? 'rgba(255,217,138,0.9)' : 'rgba(255,120,90,0.55)']);
       compte.set(t, (compte.get(t) || 0) + (['vote', 'departage'].includes(S.phase) && S.captain === v ? 2 : 1));
@@ -843,6 +908,19 @@ function montrerFin() {
       `<span style="font-size:22px">${r.emoji}</span><span><b>${esc(p.name)}</b>${p.lover ? ' 💘' : ''}<br><small>${r.nom}${p.alive ? '' : ' ✝'}</small></span>`));
   }
   box.append(grille);
+  // le récit de la partie, à lire et à partager
+  if (S.chronique?.length) {
+    const ch = el('div', 'chronique');
+    ch.append(el('h3', '', '📜 La chronique de Winton'));
+    S.chronique.forEach((l) => ch.append(el('p', '', esc(l))));
+    const copie = el('button', '', '📋 Copier le récit');
+    copie.onclick = () => {
+      const texte = '📜 La chronique de Winton\n\n' + S.chronique.join('\n\n');
+      navigator.clipboard.writeText(texte).then(() => toast('Récit copié : colle-le où tu veux !', true), () => toast('Impossible de copier le récit.'));
+    };
+    ch.append(copie);
+    box.append(ch);
+  }
   // objectifs : la partie compte pour la progression du joueur
   const m = moi();
   if (partie && !partie.comptee && m && !m.spectator && m.role) {
