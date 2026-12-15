@@ -28,6 +28,7 @@ let houses = [], trees = [], stars = [], hills = [], hills2 = [], eyes = [], fli
   let lightCv, lctx;
 let pave = null, paveCle = '', braseros = [], etals = [];
 let place = null, sol = null, mairie = null, decor = [], tours = [];
+let bordel = null; // la maison close de Bérangère, sur un emplacement que personne n'habite
   // Vue plongeante : l'horizon est haut, le puits au milieu de la place.
   const HOR = 0.30, FEU = 0.62;
 
@@ -169,8 +170,18 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
         houses.push(h);
       });
       houses.sort((a, b) => a.y - b.y);
+      placerBordel(loin);
     }
     for (const h of houses) h.name = gens.find((p) => p.id === h.owner)?.name || '';
+  }
+
+  /** Bérangère garde sa maison tant que l'emplacement reste libre ; sinon elle s'installe au plus près de la place. */
+  function placerBordel(loin) {
+    const pris = (s) => houses.some((h) => h.x === s.x && h.y === s.y);
+    if (bordel && spots.some((s) => s.x === bordel.x && s.y === bordel.y) && !pris(bordel)) return;
+    const ok = (s) => !pris(s) && s.x > W * 0.06 && s.x < W * 0.94 && s.y > H * (HOR + 0.07) && s.y < H * 0.92;
+    const s = [...spots].sort((a, b) => loin(a) - loin(b)).find(ok);
+    bordel = s ? { ...s, seed: s.seed + 3 } : null;
   }
 
   function resize() {
@@ -649,6 +660,99 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
       ctx.drawImage(sprites.glowO, x - w * 1.3, y - hh - h.roof - w * 0.9, w * 2.6, w * 2.4);
       ctx.restore();
     }
+  }
+
+  /** La maison close de Bérangère : colombages roses, lanterne rouge, rideaux tirés et enseigne au cœur. */
+  function drawBordel(b) {
+    const n = nightT, x = b.x, y = b.y, w = b.w * 1.1, hh = b.h * 1.25, z = S * b.sc;
+    const c = (hex) => shade(hex, -n * 0.55);
+    const roof = b.roof * 0.9;
+    // murs crépis rosés et colombages
+    ctx.fillStyle = c('#a8746a'); ctx.fillRect(x - w / 2, y - hh, w, hh);
+    ctx.fillStyle = c('#3b2a1c');
+    ctx.fillRect(x - w / 2, y - hh, w, 4 * z); ctx.fillRect(x - w / 2, y - 5 * z, w, 5 * z);
+    ctx.fillRect(x - w / 2, y - hh, 4 * z, hh); ctx.fillRect(x + w / 2 - 4 * z, y - hh, 4 * z, hh);
+    ctx.fillRect(x - w / 2, y - hh * 0.5, w, 3 * z);
+    ctx.save(); ctx.strokeStyle = c('#3b2a1c'); ctx.lineWidth = 3 * z;
+    ctx.beginPath();
+    for (const k of [-1, 1]) { ctx.moveTo(x + k * w / 2, y - hh * 0.5); ctx.lineTo(x + k * w * 0.18, y - hh); ctx.moveTo(x + k * w / 2, y); ctx.lineTo(x + k * w * 0.32, y - hh * 0.5); }
+    ctx.stroke(); ctx.restore();
+    // fenêtres rouges, rideaux à demi tirés ; Bérangère se tient à celle de l'étage
+    const fl = 0.8 + Math.sin(T * 7 + b.seed) * 0.1 + Math.sin(T * 19) * 0.06;
+    const fen = (wx, wy, ww, wh, dame) => {
+      ctx.fillStyle = `rgba(255,${70 + fl * 40 | 0},${90 + fl * 30 | 0},${0.55 + n * 0.45})`; ctx.fillRect(wx, wy, ww, wh);
+      if (dame) {
+        // silhouette : chignon, épaules, et un balancement nonchalant
+        const sx = wx + ww * 0.5 + Math.sin(T * 0.9 + b.seed) * ww * 0.12, sy = wy + wh;
+        ctx.fillStyle = 'rgba(40,8,18,0.85)';
+        ctx.beginPath(); ctx.ellipse(sx, sy, ww * 0.34, wh * 0.3, 0, Math.PI, 0); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx, sy - wh * 0.42, ww * 0.15, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx + ww * 0.1, sy - wh * 0.58, ww * 0.1, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(sx - ww * 0.06, sy - wh * 0.3); ctx.lineTo(sx + ww * 0.06, sy - wh * 0.3); ctx.lineTo(sx + ww * 0.05, sy - wh * 0.15); ctx.lineTo(sx - ww * 0.05, sy - wh * 0.15); ctx.fill();
+      }
+      ctx.fillStyle = c('#8e1630');
+      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + ww * 0.32, wy); ctx.quadraticCurveTo(wx + ww * 0.1, wy + wh * 0.5, wx + ww * 0.2, wy + wh); ctx.lineTo(wx, wy + wh); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(wx + ww, wy); ctx.lineTo(wx + ww * 0.68, wy); ctx.quadraticCurveTo(wx + ww * 0.9, wy + wh * 0.5, wx + ww * 0.8, wy + wh); ctx.lineTo(wx + ww, wy + wh); ctx.fill();
+      ctx.strokeStyle = c('#3b2a1c'); ctx.lineWidth = 2 * z; ctx.strokeRect(wx, wy, ww, wh);
+      if (n > 0.3) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = n * 0.45 * fl; ctx.drawImage(sprites.glowR, wx - ww, wy - wh, ww * 3, wh * 3); ctx.restore(); }
+    };
+    const ww = w * 0.17, wh = hh * 0.2;
+    fen(x - w * 0.3 - ww / 2, y - hh * 0.88, ww, wh, false);
+    fen(x + w * 0.3 - ww * 0.55, y - hh * 0.9, ww * 1.1, wh * 1.1, true);
+    // porte basse, tenture rouge
+    const dw = w * 0.2, dh = hh * 0.42;
+    ctx.fillStyle = c('#2b1c12'); ctx.beginPath(); ctx.roundRect(x - dw / 2, y - dh, dw, dh, [10 * z, 10 * z, 0, 0]); ctx.fill();
+    ctx.fillStyle = c('#a0203a'); ctx.beginPath(); ctx.roundRect(x - dw / 2 + 3 * z, y - dh + 3 * z, dw - 6 * z, dh - 3 * z, [8 * z, 8 * z, 0, 0]); ctx.fill();
+    ctx.strokeStyle = c('#6e1024'); ctx.lineWidth = 1.2 * z;
+    for (let i = 1; i < 4; i++) { const px = x - dw / 2 + (dw * i) / 4; ctx.beginPath(); ctx.moveTo(px, y - dh + 6 * z); ctx.lineTo(px, y); ctx.stroke(); }
+    // toit de tuiles rouges
+    ctx.fillStyle = c('#8a3324');
+    ctx.beginPath(); ctx.moveTo(x - w / 2 - 14 * z, y - hh + 2 * z); ctx.lineTo(x, y - hh - roof); ctx.lineTo(x + w / 2 + 14 * z, y - hh + 2 * z); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.2 * z;
+    for (let i = 1; i < 6; i++) { const k = i / 6; ctx.beginPath(); ctx.moveTo(x - (w / 2 + 14 * z) * (1 - k), y - hh - roof * k); ctx.lineTo(x + (w / 2 + 14 * z) * (1 - k), y - hh - roof * k); ctx.stroke(); }
+    // cheminée : des petits cœurs s'en échappent au lieu de la fumée
+    const chx = x - w * 0.22, chy = y - hh - roof * 0.7;
+    ctx.fillStyle = c('#4d4440'); ctx.fillRect(chx, chy, 10 * z, roof * 0.4);
+    const cy0 = (T * 0.35 + b.seed) % 1;
+    ctx.save(); ctx.globalAlpha = (1 - cy0) * 0.85; ctx.fillStyle = '#e0466a';
+    coeur(chx + 5 * z + Math.sin(cy0 * 9) * 4 * z, chy - cy0 * 40 * z, (4 + cy0 * 3) * z); ctx.restore();
+    // lanterne rouge qui se balance à côté de la porte
+    const lx = x + dw / 2 + 12 * z, ly = y - dh - 4 * z, a = Math.sin(T * 1.6 + b.seed) * 0.12;
+    ctx.strokeStyle = c('#2e2a28'); ctx.lineWidth = 2 * z;
+    ctx.beginPath(); ctx.moveTo(x + dw / 2, ly - 8 * z); ctx.lineTo(lx + 4 * z, ly - 8 * z); ctx.stroke();
+    ctx.save(); ctx.translate(lx, ly - 8 * z); ctx.rotate(a);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 6 * z); ctx.stroke();
+    ctx.fillStyle = `rgba(255,${40 + fl * 40 | 0},50,1)`; ctx.beginPath(); ctx.roundRect(-5 * z, 6 * z, 10 * z, 13 * z, 3 * z); ctx.fill();
+    ctx.fillStyle = '#2e2a28'; ctx.fillRect(-6 * z, 5 * z, 12 * z, 2 * z); ctx.fillRect(-6 * z, 18 * z, 12 * z, 2 * z);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + n * 0.5 * fl;
+    ctx.drawImage(sprites.glowR, -40 * z, -28 * z, 80 * z, 80 * z);
+    ctx.restore();
+    // enseigne pendue à une potence : « Chez Bérangère », un cœur, et ce qu'on y trouve
+    const px = x - w / 2 - 2 * z, py = y - hh * 0.72;
+    ctx.strokeStyle = c('#2e2a28'); ctx.lineWidth = 2.5 * z;
+    ctx.beginPath(); ctx.moveTo(px + 6 * z, py); ctx.lineTo(px - 64 * z, py); ctx.stroke();
+    const sw = 84 * z, sh = 46 * z, sx = px - 32 * z, sa = Math.sin(T * 1.1 + b.seed) * 0.05;
+    ctx.save(); ctx.translate(sx, py); ctx.rotate(sa);
+    ctx.lineWidth = 1.2 * z; ctx.beginPath(); ctx.moveTo(-sw * 0.35, 0); ctx.lineTo(-sw * 0.35, 6 * z); ctx.moveTo(sw * 0.35, 0); ctx.lineTo(sw * 0.35, 6 * z); ctx.stroke();
+    ctx.fillStyle = c('#6e1a2a'); ctx.beginPath(); ctx.roundRect(-sw / 2, 6 * z, sw, sh, 5 * z); ctx.fill();
+    ctx.strokeStyle = c('#d9a441'); ctx.lineWidth = 1.6 * z; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const lum = 0.95 - n * 0.15;
+    ctx.fillStyle = `rgba(255,${120 + fl * 40 | 0},150,${lum})`; coeur(0, 6 * z + sh * 0.2, 5 * z);
+    ctx.fillStyle = `rgba(255,225,190,${lum})`;
+    ctx.font = `italic bold ${Math.max(7, 12 * z)}px Georgia, serif`; ctx.fillText('Chez Bérangère', 0, 6 * z + sh * 0.5, sw * 0.92);
+    ctx.font = `${Math.max(6, 8 * z)}px Georgia, serif`; ctx.fillStyle = `rgba(240,190,170,${lum})`;
+    ctx.fillText('~ Maison close ~', 0, 6 * z + sh * 0.8, sw * 0.92);
+    ctx.restore();
+  }
+
+  /** Un petit cœur centré en (x, y). */
+  function coeur(x, y, r) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + r);
+    ctx.bezierCurveTo(x - r * 1.6, y - r * 0.2, x - r * 0.8, y - r * 1.4, x, y - r * 0.5);
+    ctx.bezierCurveTo(x + r * 0.8, y - r * 1.4, x + r * 1.6, y - r * 0.2, x, y + r);
+    ctx.fill();
   }
 
   /** Le puits au milieu de la place. */
@@ -1192,6 +1296,7 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
       else if (h.win) hole(h.x, h.y - h.h * 0.6, h.w * 0.6, 0.4);
     }
     if (mairie) hole(mairie.x, mairie.y - 90 * S, 130 * S, 0.5);
+    if (bordel) hole(bordel.x, bordel.y - bordel.h * 0.7, bordel.w * 0.9, 0.6);
     if (panneau) hole(panneau.x + 30 * panneau.sc, panneau.y - 62 * panneau.sc, 120 * S, 0.65);
     for (const p of players) {
       if (p.alive && p.avatar && (['lanterne', 'torche', 'bougie', 'boule'].includes(p.avatar.accessoire) || ['feufollet'].includes(p.avatar.compagnon) || p.avatar.chapeau === 'aureole')) hole(p.x, p.y - 30 * p.sc, 90 * p.sc, 0.7);
@@ -1265,6 +1370,7 @@ let place = null, sol = null, mairie = null, decor = [], tours = [];
       ...players.map((p) => [p.y, () => drawPlayer(p)]),
       [fc.y, drawPuits],
       ...(mairie ? [[mairie.y, drawMairie]] : []),
+      ...(bordel ? [[bordel.y, () => drawBordel(bordel)]] : []),
       ...decor.map((d) => [d.y, () => drawDecor(d)]),
       ...braseros.map((b) => [b.y, () => drawBrasero(b)]),
       ...etals.map((e) => [e.y, () => drawEtal(e)]),
